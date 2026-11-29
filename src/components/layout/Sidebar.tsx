@@ -68,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'নতুন অর্ডার তৈরি',
       path: '/orders/new',
       icon: PlusCircle,
-      allowed: hasRole(['SUPER_ADMIN', 'ORDER_MANAGER']),
+      allowed: currentRole !== 'ORDER_MANAGER' && hasRole(['SUPER_ADMIN']),
       highlight: true,
     },
     {
