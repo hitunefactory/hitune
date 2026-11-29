@@ -38,6 +38,9 @@ export const AccountingPage: React.FC = () => {
 
   useBackOverlay(showPaymentModal, () => setShowPaymentModal(false))
 
+  const getDueOrders = (list: Order[]) =>
+    list.filter((o) => Number(o.due_amount) > 0 && o.overall_status !== 'CANCELLED')
+
   const loadFinancialData = async () => {
     try {
       const [payList, ordList] = await Promise.all([
@@ -47,9 +50,11 @@ export const AccountingPage: React.FC = () => {
       setPayments(payList)
       setOrders(ordList)
 
-      if (ordList.length > 0) {
-        setSelectedOrderId((prev) => prev || ordList[0].id)
-      }
+      const nextDueOrders = getDueOrders(ordList)
+      setSelectedOrderId((prev) => {
+        if (prev && nextDueOrders.some((o) => o.id === prev)) return prev
+        return nextDueOrders[0]?.id || ''
+      })
     } catch (err) {
       console.error('Failed to load financials:', err)
     }
@@ -89,6 +94,7 @@ export const AccountingPage: React.FC = () => {
   }
 
   // Financial Calculations
+  const dueOrders = getDueOrders(orders)
   const totalReceived = payments.reduce((sum, p) => sum + Number(p.amount), 0)
   const totalDue = orders.reduce((sum, o) => sum + Number(o.due_amount), 0)
 
@@ -261,10 +267,11 @@ export const AccountingPage: React.FC = () => {
                 <CustomSelect
                   value={selectedOrderId}
                   onChange={setSelectedOrderId}
-                  title="অর্ডার নির্বাচন করুন"
-                  placeholder="অর্ডার বেছে নিন..."
-                  searchPlaceholder="অর্ডার নং বা শিরোনাম লিখুন..."
-                  options={orders.map((o) => {
+                  title="বকেয়া অর্ডার নির্বাচন করুন"
+                  placeholder={dueOrders.length === 0 ? 'কোনো বকেয়া অর্ডার নেই' : 'অর্ডার বেছে নিন...'}
+                  searchPlaceholder="অর্ডার নং, ক্লায়েন্ট বা গানের নাম..."
+                  disabled={dueOrders.length === 0}
+                  options={dueOrders.map((o) => {
                     const { primaryName, songTitle } = getOrderDisplayNames(o)
                     return {
                       value: o.id,
@@ -273,6 +280,11 @@ export const AccountingPage: React.FC = () => {
                     }
                   })}
                 />
+                {dueOrders.length === 0 && (
+                  <p className="text-[11px] text-amber-400 pt-0.5">
+                    বর্তমানে কোনো অর্ডারে বকেয়া টাকা অবশিষ্ট নেই।
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -311,7 +323,7 @@ export const AccountingPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingPayment}
+                  disabled={submittingPayment || !selectedOrderId || dueOrders.length === 0}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
                 >
                   {submittingPayment ? 'জমা হচ্ছে...' : 'পেমেন্ট জমা করুন'}
