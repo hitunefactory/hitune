@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,9 +12,10 @@ import {
   Check,
 } from 'lucide-react'
 import { dataService } from '../../services/dataService'
-import { OrderCategory, Profile } from '../../types/database'
+import { OrderCategory, Profile, SongTitleItem } from '../../types/database'
 import { useAuth } from '../../contexts/AuthContext'
 import { formatBengaliNumber, formatCurrency } from '../../lib/utils'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 type PrimaryOrderType = 'ELECTION' | 'ADMISSION' | 'WAZ' | 'CUSTOM'
 type WorkFormat = 'AUDIO_ONLY' | 'AUDIO_VIDEO'
@@ -22,7 +23,8 @@ type WorkFormat = 'AUDIO_ONLY' | 'AUDIO_VIDEO'
 export const CreateOrderPage: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user } = useAuth()
+  const { user, hasRole } = useAuth()
+  const isSuperAdmin = hasRole('SUPER_ADMIN')
   const entryIdxRef = useRef<number>(
     typeof window !== 'undefined' && typeof window.history.state?.idx === 'number'
       ? window.history.state.idx
@@ -104,8 +106,11 @@ export const CreateOrderPage: React.FC = () => {
 
   // 5. Fields for Type 1: নির্বাচনী প্রচারণা গান
   const [songTitle, setSongTitle] = useState('')
+  const [songTitleCustom, setSongTitleCustom] = useState('')
+  const [songTitles, setSongTitles] = useState<SongTitleItem[]>([])
   const [candidateName, setCandidateName] = useState('')
   const [candidatePosition, setCandidatePosition] = useState('')
+  const [candidatePositionCustom, setCandidatePositionCustom] = useState('')
   const [electionSymbol, setElectionSymbol] = useState('')
   const [electionArea, setElectionArea] = useState('')
   const [campaignSlogan, setCampaignSlogan] = useState('')
@@ -135,12 +140,14 @@ export const CreateOrderPage: React.FC = () => {
     async function loadMeta() {
       setLoading(true)
       try {
-        const [cats, staff] = await Promise.all([
+        const [cats, staff, songs] = await Promise.all([
           dataService.getCategories(),
           dataService.getStaff(),
+          dataService.getSongTitles(),
         ])
         setCategories(cats)
         setStaffList(staff)
+        setSongTitles(songs)
 
         // Set default assignees
         const audioStaff = staff.find((s) => s.role === 'AUDIO_DESIGNER' || s.roles?.includes('AUDIO_DESIGNER'))
@@ -154,6 +161,15 @@ export const CreateOrderPage: React.FC = () => {
       }
     }
     loadMeta()
+
+    const handleSync = async () => {
+      try {
+        const songs = await dataService.getSongTitles()
+        setSongTitles(songs)
+      } catch {}
+    }
+    window.addEventListener('hitune:data-synced', handleSync)
+    return () => window.removeEventListener('hitune:data-synced', handleSync)
   }, [])
 
   // Auto-set work format when primary type changes and auto-advance to step 2
@@ -220,8 +236,8 @@ export const CreateOrderPage: React.FC = () => {
       return
     }
 
-    if (!whatsappPhone.trim()) {
-      setError('দয়া করে ক্লায়েন্টের WhatsApp মোবাইল নম্বরটি লিখুন।')
+    if (isVideoRequired && !whatsappPhone.trim()) {
+      setError('ভিডিওসহ অর্ডারের জন্য ক্লায়েন্টের WhatsApp মোবাইল নম্বর আবশ্যক।')
       return
     }
 
@@ -235,15 +251,22 @@ export const CreateOrderPage: React.FC = () => {
         setError('দয়া করে প্রার্থীর নাম লিখুন।')
         return
       }
-      finalTitle = songTitle.trim() || `${candidateName.trim()} - নির্বাচনী প্রচারণা গান`
+      const resolvedSongTitle =
+        songTitle === 'CUSTOM' ? songTitleCustom.trim() : songTitle.trim()
+      const resolvedPosition =
+        candidatePosition === 'CUSTOM'
+          ? candidatePositionCustom.trim()
+          : candidatePosition.trim()
+      finalTitle = resolvedSongTitle || `${candidateName.trim()} - নির্বাচনী প্রচারণা গান`
       finalClientName = candidateName.trim()
       finalCategorySlug = isVideoRequired ? 'election-video' : 'election-song'
       dynamicDetails.election_details = {
         candidate_name: candidateName.trim(),
-        candidate_position: candidatePosition.trim(),
+        candidate_position: resolvedPosition,
         election_area: electionArea.trim(),
         election_symbol: electionSymbol.trim(),
         campaign_message: campaignSlogan.trim(),
+        song_title: resolvedSongTitle,
       }
     } else if (primaryType === 'ADMISSION') {
       if (!institutionName.trim()) {
@@ -306,7 +329,9 @@ export const CreateOrderPage: React.FC = () => {
         assigned_audio_staff_id: isAudioRequired ? assignedAudioId : null,
         assigned_video_staff_id: isVideoRequired ? assignedVideoId : null,
         description: campaignSlogan || institutionDetails || mahfilSpecial || customDetails || '',
-        internal_instructions: `WhatsApp: ${whatsappPhone.trim()} | ফরম্যাট: ${workFormat === 'AUDIO_VIDEO' ? 'অডিও ও ভিডিও' : 'শুধু অডিও'}`,
+        internal_instructions: whatsappPhone.trim()
+          ? `WhatsApp: ${whatsappPhone.trim()} | ফরম্যাট: ${workFormat === 'AUDIO_VIDEO' ? 'অডিও ও ভিডিও' : 'শুধু অডিও'}`
+          : `ফরম্যাট: ${workFormat === 'AUDIO_VIDEO' ? 'অডিও ও ভিডিও' : 'শুধু অডিও'}`,
         created_by: user?.id,
         dynamic_details: dynamicDetails,
       })
@@ -774,7 +799,12 @@ export const CreateOrderPage: React.FC = () => {
             {/* 1. Client WhatsApp Phone */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300 block">
-                WhatsApp / মোবাইল নম্বর <span className="text-rose-500">*</span>
+                WhatsApp / মোবাইল নম্বর{' '}
+                {isVideoRequired ? (
+                  <span className="text-rose-500">*</span>
+                ) : (
+                  <span className="text-slate-400 text-[11px] font-normal">(অপশনাল)</span>
+                )}
               </label>
               <div className="relative">
                 <MessageCircle className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-400" />
@@ -783,8 +813,8 @@ export const CreateOrderPage: React.FC = () => {
                   inputMode="tel"
                   value={whatsappPhone}
                   onChange={(e) => setWhatsappPhone(e.target.value)}
-                  placeholder="017xxxxxxxx"
-                  required
+                  placeholder={isVideoRequired ? '017xxxxxxxx' : '017xxxxxxxx (ঐচ্ছিক)'}
+                  required={isVideoRequired}
                   className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-2xl text-sm font-semibold text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 font-mono transition"
                 />
               </div>
@@ -811,13 +841,33 @@ export const CreateOrderPage: React.FC = () => {
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-300 block">পদের নাম</label>
-                    <input
-                      type="text"
+                    <CustomSelect
                       value={candidatePosition}
-                      onChange={(e) => setCandidatePosition(e.target.value)}
-                      placeholder="মেয়র / চেয়ারম্যান / মেম্বার"
-                      className="w-full px-3.5 py-3 bg-slate-950 border border-slate-800 rounded-2xl text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
+                      onChange={(val) => {
+                        setCandidatePosition(val)
+                        if (val !== 'CUSTOM') setCandidatePositionCustom('')
+                      }}
+                      placeholder="পদের নাম নির্বাচন করুন"
+                      title="পদের নাম নির্বাচন করুন"
+                      searchable={false}
+                      className="px-3.5 py-3 rounded-2xl text-sm text-white"
+                      options={[
+                        { value: 'চেয়ারম্যান', label: 'চেয়ারম্যান' },
+                        { value: 'মেম্বার', label: 'মেম্বার' },
+                        { value: 'কাউন্সিলর', label: 'কাউন্সিলর' },
+                        { value: 'মেয়র', label: 'মেয়র' },
+                        { value: 'CUSTOM', label: 'কাস্টম (নিজে লিখুন)' },
+                      ]}
                     />
+                    {candidatePosition === 'CUSTOM' && (
+                      <input
+                        type="text"
+                        value={candidatePositionCustom}
+                        onChange={(e) => setCandidatePositionCustom(e.target.value)}
+                        placeholder="কাস্টম পদের নাম লিখুন"
+                        className="w-full mt-2 px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-2xl text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -843,14 +893,46 @@ export const CreateOrderPage: React.FC = () => {
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-slate-300 block">গানের নাম</label>
-                    <input
-                      type="text"
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-semibold text-slate-300 block">গানের শিরোনাম</label>
+                      {isSuperAdmin && (
+                        <Link
+                          to="/settings#song-titles"
+                          className="text-[11px] font-medium text-blue-400 hover:text-blue-300 hover:underline transition"
+                        >
+                          + গানের লিস্ট ম্যানেজ করুন
+                        </Link>
+                      )}
+                    </div>
+                    <CustomSelect
                       value={songTitle}
-                      onChange={(e) => setSongTitle(e.target.value)}
-                      placeholder="গানের শিরোনাম"
-                      className="w-full px-3.5 py-3 bg-slate-950 border border-slate-800 rounded-2xl text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
+                      onChange={(val) => {
+                        setSongTitle(val)
+                        if (val !== 'CUSTOM') setSongTitleCustom('')
+                      }}
+                      placeholder={
+                        songTitles.length > 0
+                          ? 'গানের শিরোনাম নির্বাচন করুন'
+                          : 'তালিকা থেকে বাছাই বা কাস্টম লিখুন'
+                      }
+                      title="গানের শিরোনাম নির্বাচন করুন"
+                      searchable={songTitles.length >= 6}
+                      searchPlaceholder="গানের শিরোনাম খুঁজুন..."
+                      className="px-3.5 py-3 rounded-2xl text-sm text-white"
+                      options={[
+                        ...songTitles.map((s) => ({ value: s.title, label: s.title })),
+                        { value: 'CUSTOM', label: 'কাস্টম (নিজে লিখুন)' },
+                      ]}
                     />
+                    {songTitle === 'CUSTOM' && (
+                      <input
+                        type="text"
+                        value={songTitleCustom}
+                        onChange={(e) => setSongTitleCustom(e.target.value)}
+                        placeholder="নতুন গানের শিরোনাম লিখুন"
+                        className="w-full mt-2 px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-2xl text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
+                      />
+                    )}
                   </div>
                 </div>
 

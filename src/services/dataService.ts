@@ -14,6 +14,7 @@ import {
   OrderOverallStatus,
   PaymentMethod,
   UserRole,
+  SongTitleItem,
 } from '../types/database'
 import {
   INITIAL_STAFF,
@@ -40,6 +41,8 @@ const STORAGE_KEYS = {
   COMMENTS: 'hitune_prod_comments_v2',
   SUBMISSIONS: 'hitune_prod_submissions_v2',
   REVISIONS: 'hitune_prod_revisions_v2',
+  SONG_TITLES: 'hitune_prod_song_titles_v1',
+  SONG_TITLES_DIRTY: 'hitune_prod_song_titles_dirty_v1',
 }
 
 // Purge any legacy dummy keys
@@ -84,6 +87,8 @@ class DataService {
   private comments: Record<string, OrderComment[]> = loadLocal(STORAGE_KEYS.COMMENTS, {})
   private submissions: Record<string, TaskSubmission[]> = loadLocal(STORAGE_KEYS.SUBMISSIONS, {})
   private revisions: Record<string, Revision[]> = loadLocal(STORAGE_KEYS.REVISIONS, {})
+  private songTitles: SongTitleItem[] = loadLocal(STORAGE_KEYS.SONG_TITLES, [])
+  private songTitlesDirty: boolean = loadLocal(STORAGE_KEYS.SONG_TITLES_DIRTY, false)
 
   private liveTablesAvailable: boolean | null = null
   private realtimeChannel: any = null
@@ -221,6 +226,15 @@ class DataService {
           'postgres_changes',
           { event: '*', schema: 'public', table: 'notifications' },
           async () => {
+            if (onUpdate) onUpdate()
+            window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+          }
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'system_settings' },
+          async () => {
+            await this.getSongTitles()
             if (onUpdate) onUpdate()
             window.dispatchEvent(new CustomEvent('hitune:data-synced'))
           }
@@ -424,6 +438,11 @@ class DataService {
       // Re-fetch all orders & reconcile payments to ensure full sync and purge stale entries
       await this.getOrders()
       await this.getPayments()
+      if (this.songTitlesDirty) {
+        await this.saveSongTitles(this.songTitles)
+      } else {
+        await this.getSongTitles()
+      }
       return { syncedOrdersCount: syncedCount, success: true }
     } catch (err) {
       console.warn('syncAllToCloud error:', err)
@@ -2518,6 +2537,110 @@ class DataService {
     this.categories.push(newCat)
     saveLocal(STORAGE_KEYS.CATEGORIES, this.categories)
     return newCat
+  }
+
+  // -------------------------------------------------------------
+  // ELECTION SONG TITLES (MANAGED BY SUPER ADMIN)
+  // -------------------------------------------------------------
+  private normalizeSongTitles(raw: unknown): SongTitleItem[] {
+    if (!Array.isArray(raw)) return []
+    const seen = new Set<string>()
+    const result: SongTitleItem[] = []
+    for (const item of raw) {
+      const title =
+        typeof item === 'string'
+          ? item.trim()
+          : typeof item === 'object' && item !== null && typeof (item as any).title === 'string'
+          ? (item as any).title.trim()
+          : ''
+      if (!title) continue
+      const key = title.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      result.push({
+        id:
+          typeof item === 'object' && item !== null && typeof (item as any).id === 'string' && (item as any).id
+            ? (item as any).id
+            : `song-${Date.now()}-${result.length}`,
+        title,
+        created_at:
+          typeof item === 'object' && item !== null && typeof (item as any).created_at === 'string'
+            ? (item as any).created_at
+            : new Date().toISOString(),
+      })
+    }
+    return result
+  }
+
+  async getSongTitles(): Promise<SongTitleItem[]> {
+    if (await this.checkLiveSupport()) {
+      try {
+        const { data, error } = await supabase
+          .from('system_settings')
+          .select('value')
+          .eq('key', 'election_song_titles')
+          .maybeSingle()
+
+        if (!error && data && Array.isArray(data.value)) {
+          const parsed = this.normalizeSongTitles(data.value)
+          // Only preserve local list if there is an unsynced local change and cloud is still empty
+          if (!this.songTitlesDirty || parsed.length > 0) {
+            this.songTitles = parsed
+            saveLocal(STORAGE_KEYS.SONG_TITLES, this.songTitles)
+            if (parsed.length > 0 && this.songTitlesDirty) {
+              this.songTitlesDirty = false
+              saveLocal(STORAGE_KEYS.SONG_TITLES_DIRTY, false)
+            }
+          }
+          return [...this.songTitles]
+        }
+      } catch (err) {
+        console.warn('Supabase getSongTitles error:', err)
+      }
+    }
+    return [...this.songTitles]
+  }
+
+  async saveSongTitles(
+    songs: SongTitleItem[]
+  ): Promise<{ songs: SongTitleItem[]; cloudSynced: boolean; error?: string }> {
+    const cleaned = this.normalizeSongTitles(songs)
+    this.songTitles = cleaned
+    saveLocal(STORAGE_KEYS.SONG_TITLES, cleaned)
+
+    let cloudSynced = false
+    let errorMessage: string | undefined
+
+    if (await this.checkLiveSupport()) {
+      try {
+        const { error } = await supabase.from('system_settings').upsert(
+          {
+            key: 'election_song_titles',
+            value: cleaned,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'key' }
+        )
+        if (error) {
+          console.warn('Supabase saveSongTitles error:', error.message)
+          errorMessage = error.message
+        } else {
+          cloudSynced = true
+        }
+      } catch (err: any) {
+        errorMessage = err?.message || 'Cloud sync failed'
+      }
+    } else {
+      errorMessage = 'অফলাইন বা সুপাবেস সংযুক্ত নয়'
+    }
+
+    this.songTitlesDirty = !cloudSynced
+    saveLocal(STORAGE_KEYS.SONG_TITLES_DIRTY, this.songTitlesDirty)
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
+
+    return { songs: cleaned, cloudSynced, ...(errorMessage ? { error: errorMessage } : {}) }
   }
 }
 

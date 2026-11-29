@@ -125,7 +125,7 @@ export const OrdersListPage: React.FC = () => {
       order.order_number.toLowerCase().includes(term) ||
       order.title.toLowerCase().includes(term) ||
       order.client_name.toLowerCase().includes(term) ||
-      order.client_phone.includes(term)
+      (order.client_phone || '').includes(term)
 
     const matchesCategory =
       selectedCategory === 'ALL' ||
@@ -365,7 +365,9 @@ export const OrdersListPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="font-medium text-slate-200">{ord.client_name}</div>
-                        <div className="text-[11px] text-slate-400">{ord.client_phone}</div>
+                        {ord.client_phone && (
+                          <div className="text-[11px] text-slate-400">{ord.client_phone}</div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <StatusBadge status={ord.overall_status} />

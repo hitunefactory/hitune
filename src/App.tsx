@@ -52,8 +52,10 @@ export function App() {
                     <Route path="delivery" element={<DeliveryPage />} />
                     <Route path="accounting" element={<AccountingPage />} />
                     <Route path="reports" element={<ReportsPage />} />
-                    <Route path="staff" element={<StaffPage />} />
-                    <Route path="settings" element={<SettingsPage />} />
+                    <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
+                      <Route path="staff" element={<StaffPage />} />
+                      <Route path="settings" element={<SettingsPage />} />
+                    </Route>
                   </Route>
                 </Route>
 

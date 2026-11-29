@@ -69,9 +69,16 @@ export type OrderOverallStatus =
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID'
 export type PaymentMethod = 'CASH' | 'BKASH' | 'NAGAD' | 'BANK' | 'OTHER'
 
+export interface SongTitleItem {
+  id: string
+  title: string
+  created_at?: string
+}
+
 export interface ElectionOrderDetails {
   candidate_name: string
-  candidate_position: string // যেমন: চেয়ারম্যান, মেয়র, এমপি, কাউন্সিলর
+  candidate_position: string // যেমন: চেয়ারম্যান, মেম্বার, কাউন্সিলর, মেয়র
+  song_title?: string
   election_area: string // যেমন: জামালপুর সদর, ওয়ার্ড নং ০৩
   union_or_ward: string
   election_symbol: string // যেমন: নৌকা, ধানের শীষ, হাতপাখা, ট্রাক ইত্যাদি

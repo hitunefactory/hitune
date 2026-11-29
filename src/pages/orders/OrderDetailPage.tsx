@@ -487,7 +487,7 @@ export const OrderDetailPage: React.FC = () => {
           </div>
           <div className="text-xs text-slate-300 flex items-center gap-1.5">
             <Phone className="h-3.5 w-3.5 text-slate-400" />
-            <span>{order.client_phone}</span>
+            <span>{order.client_phone || 'নম্বর দেওয়া হয়নি'}</span>
           </div>
           {order.client_address && (
             <div className="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
@@ -623,6 +623,12 @@ export const OrderDetailPage: React.FC = () => {
                     <div>
                       <span className="text-slate-400 block">প্রতীক:</span>
                       <span className="font-bold text-amber-400">{election.election_symbol}</span>
+                    </div>
+                  )}
+                  {election.song_title && (
+                    <div>
+                      <span className="text-slate-400 block">গানের শিরোনাম:</span>
+                      <span className="font-semibold text-white">{election.song_title}</span>
                     </div>
                   )}
                   {election.song_style && (
