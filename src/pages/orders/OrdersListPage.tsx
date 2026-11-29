@@ -24,7 +24,7 @@ import { useBackOverlay } from '../../hooks/useBackOverlay'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 
 export const OrdersListPage: React.FC = () => {
-  const { hasRole } = useAuth()
+  const { hasRole, currentRole } = useAuth()
   const canManageOrders = hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER'])
   const [searchParams] = useSearchParams()
   const initialQuery = searchParams.get('q') || ''
@@ -136,7 +136,11 @@ export const OrdersListPage: React.FC = () => {
     const matchesStatus =
       selectedStatus === 'ALL' ||
       (selectedStatus === 'PENDING'
-        ? order.overall_status === 'AUDIO_PENDING' || order.overall_status === 'VIDEO_PENDING'
+        ? currentRole === 'AUDIO_DESIGNER'
+          ? order.overall_status === 'AUDIO_PENDING'
+          : currentRole === 'VIDEO_EDITOR'
+          ? order.overall_status === 'VIDEO_PENDING'
+          : order.overall_status === 'AUDIO_PENDING' || order.overall_status === 'VIDEO_PENDING'
         : order.overall_status === selectedStatus)
 
     const matchesDate =
@@ -208,7 +212,15 @@ export const OrdersListPage: React.FC = () => {
               searchPlaceholder="স্ট্যাটাস খুঁজুন..."
               options={[
                 { value: 'ALL', label: 'সকল স্ট্যাটাস' },
-                { value: 'PENDING', label: 'সকল পেন্ডিং (অডিও ও ভিডিও)' },
+                {
+                  value: 'PENDING',
+                  label:
+                    currentRole === 'AUDIO_DESIGNER'
+                      ? 'পেন্ডিং অডিও কাজ'
+                      : currentRole === 'VIDEO_EDITOR'
+                      ? 'পেন্ডিং ভিডিও কাজ'
+                      : 'সকল পেন্ডিং (অডিও ও ভিডিও)',
+                },
                 ...Object.entries(STATUS_MAP_BN).map(([k, v]) => ({
                   value: k,
                   label: v.label,

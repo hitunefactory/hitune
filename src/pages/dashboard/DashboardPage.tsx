@@ -109,6 +109,10 @@ export const DashboardPage: React.FC = () => {
     return () => window.removeEventListener('hitune:data-synced', handleSync)
   }, [])
 
+  // Calculate active role view cleanly (so role switching & department IDs never cross-count each other)
+  const isAudioView = currentRole === 'AUDIO_DESIGNER'
+  const isVideoView = currentRole === 'VIDEO_EDITOR'
+
   // Calculate target date string in local timezone (YYYY-MM-DD)
   const targetDateStr = useMemo(() => {
     const d = new Date()
@@ -144,23 +148,45 @@ export const DashboardPage: React.FC = () => {
   // Dynamic daily/filtered statistics
   const currentStats = useMemo(() => {
     const totalOrders = filteredOrders.length
-    const newOrders = filteredOrders.filter((o) => o.overall_status === 'NEW').length
-    const pendingOrders = filteredOrders.filter(
-      (o) => o.overall_status === 'AUDIO_PENDING' || o.overall_status === 'VIDEO_PENDING'
-    ).length
+    const newOrders = isAudioView
+      ? filteredOrders.filter((o) => o.audio_required && o.overall_status === 'NEW').length
+      : isVideoView
+      ? filteredOrders.filter((o) => o.video_required && o.overall_status === 'NEW').length
+      : filteredOrders.filter((o) => o.overall_status === 'NEW').length
+
+    const pendingOrders = isAudioView
+      ? filteredOrders.filter((o) => o.audio_required && o.overall_status === 'AUDIO_PENDING').length
+      : isVideoView
+      ? filteredOrders.filter((o) => o.video_required && o.overall_status === 'VIDEO_PENDING').length
+      : filteredOrders.filter(
+          (o) => o.overall_status === 'AUDIO_PENDING' || o.overall_status === 'VIDEO_PENDING'
+        ).length
+
     const audioInProgress = filteredOrders.filter((o) => o.overall_status === 'AUDIO_IN_PROGRESS').length
-    const audioCompleted = filteredOrders.filter((o) =>
-      ['VIDEO_PENDING', 'VIDEO_IN_PROGRESS', 'VIDEO_SUBMITTED', 'VIDEO_QC', 'READY_FOR_DELIVERY', 'DELIVERED'].includes(
-        o.overall_status
-      )
+    const audioCompleted = filteredOrders.filter(
+      (o) =>
+        o.audio_required &&
+        [
+          'AUDIO_QC',
+          'VIDEO_PENDING',
+          'VIDEO_IN_PROGRESS',
+          'VIDEO_SUBMITTED',
+          'VIDEO_QC',
+          'READY_FOR_DELIVERY',
+          'DELIVERED',
+        ].includes(o.overall_status)
     ).length
     const videoInProgress = filteredOrders.filter((o) => o.overall_status === 'VIDEO_IN_PROGRESS').length
-    const videoCompleted = filteredOrders.filter((o) =>
-      ['READY_FOR_DELIVERY', 'DELIVERED'].includes(o.overall_status)
+    const videoCompleted = filteredOrders.filter(
+      (o) => o.video_required && ['READY_FOR_DELIVERY', 'DELIVERED'].includes(o.overall_status)
     ).length
-    const revisionNeeded = filteredOrders.filter(
-      (o) => o.overall_status === 'AUDIO_REVISION' || o.overall_status === 'VIDEO_REVISION'
-    ).length
+    const revisionNeeded = isAudioView
+      ? filteredOrders.filter((o) => o.overall_status === 'AUDIO_REVISION').length
+      : isVideoView
+      ? filteredOrders.filter((o) => o.overall_status === 'VIDEO_REVISION').length
+      : filteredOrders.filter(
+          (o) => o.overall_status === 'AUDIO_REVISION' || o.overall_status === 'VIDEO_REVISION'
+        ).length
     const readyForDelivery = filteredOrders.filter((o) => o.overall_status === 'READY_FOR_DELIVERY').length
     const delivered = filteredOrders.filter((o) => o.overall_status === 'DELIVERED').length
     const cancelled = filteredOrders.filter((o) => o.overall_status === 'CANCELLED').length
@@ -189,7 +215,7 @@ export const DashboardPage: React.FC = () => {
       totalDueAmount,
       paymentsReceivedOnDate: paymentsReceivedOnDate || totalAdvanceReceived,
     }
-  }, [filteredOrders, filteredPayments])
+  }, [filteredOrders, filteredPayments, isAudioView, isVideoView])
 
   // Category breakdown for filtered orders
   const categoryBreakdown = useMemo(() => {
@@ -249,7 +275,7 @@ export const DashboardPage: React.FC = () => {
 
   type PendingTask = Order & { _taskType: 'audio' | 'video'; _priority: number }
 
-  const audioTasks: PendingTask[] = hasRole(['AUDIO_DESIGNER']) && user
+  const audioTasks: PendingTask[] = (isAudioView || currentRole === 'SUPER_ADMIN') && user
     ? allOrders
         .filter(
           (o) =>
@@ -260,7 +286,7 @@ export const DashboardPage: React.FC = () => {
         .map((o) => ({ ...o, _taskType: 'audio' as const, _priority: audioPriority[o.overall_status] ?? 3 }))
     : []
 
-  const videoTasks: PendingTask[] = hasRole(['VIDEO_EDITOR']) && user
+  const videoTasks: PendingTask[] = (isVideoView || currentRole === 'SUPER_ADMIN') && user
     ? allOrders
         .filter(
           (o) =>
@@ -276,22 +302,40 @@ export const DashboardPage: React.FC = () => {
   const hiddenPendingCount = myPendingTasks.length - displayedPendingTasks.length
 
   // Ready-for-delivery queue across all dates for Order Manager / Delivery Manager / Super Admin
-  const readyForDeliveryOrders = hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER'])
+  const readyForDeliveryOrders = ['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER'].includes(currentRole)
     ? allOrders.filter((o) => o.overall_status === 'READY_FOR_DELIVERY')
     : []
   const displayedDeliveryOrders = readyForDeliveryOrders.slice(0, 5)
   const hiddenDeliveryCount = readyForDeliveryOrders.length - displayedDeliveryOrders.length
 
-  // Chart data for current date selection
-  const productionChartData = [
-    { name: 'নতুন', count: currentStats.newOrders },
-    { name: 'পেন্ডিং', count: currentStats.pendingOrders },
-    { name: 'অডিও কাজ', count: currentStats.audioInProgress },
-    { name: 'ভিডিও কাজ', count: currentStats.videoInProgress },
-    { name: 'রিভিশন', count: currentStats.revisionNeeded },
-    { name: 'ডেলিভারি অপেক্ষা', count: currentStats.readyForDelivery },
-    { name: 'ডেলিভার্ড', count: currentStats.delivered },
-  ]
+  // Chart data for current date selection (scoped to department role so Sound Designers don't see Video queue)
+  const productionChartData = isAudioView
+    ? [
+        { name: 'নতুন', count: currentStats.newOrders },
+        { name: 'পেন্ডিং অডিও', count: currentStats.pendingOrders },
+        { name: 'অডিও কাজ', count: currentStats.audioInProgress },
+        { name: 'অডিও সম্পন্ন', count: currentStats.audioCompleted },
+        { name: 'রিভিশন', count: currentStats.revisionNeeded },
+        { name: 'ডেলিভার্ড', count: currentStats.delivered },
+      ]
+    : isVideoView
+    ? [
+        { name: 'নতুন', count: currentStats.newOrders },
+        { name: 'পেন্ডিং ভিডিও', count: currentStats.pendingOrders },
+        { name: 'ভিডিও কাজ', count: currentStats.videoInProgress },
+        { name: 'ভিডিও সম্পন্ন', count: currentStats.videoCompleted },
+        { name: 'রিভিশন', count: currentStats.revisionNeeded },
+        { name: 'ডেলিভার্ড', count: currentStats.delivered },
+      ]
+    : [
+        { name: 'নতুন', count: currentStats.newOrders },
+        { name: 'পেন্ডিং', count: currentStats.pendingOrders },
+        { name: 'অডিও কাজ', count: currentStats.audioInProgress },
+        { name: 'ভিডিও কাজ', count: currentStats.videoInProgress },
+        { name: 'রিভিশন', count: currentStats.revisionNeeded },
+        { name: 'ডেলিভারি অপেক্ষা', count: currentStats.readyForDelivery },
+        { name: 'ডেলিভার্ড', count: currentStats.delivered },
+      ]
 
   return (
     <div className="space-y-6">
@@ -492,38 +536,74 @@ export const DashboardPage: React.FC = () => {
             onClick={() => navigate('/orders?status=NEW')}
           />
           <StatCard
-            title="পেন্ডিং অর্ডার"
+            title={
+              isAudioView
+                ? 'পেন্ডিং অডিও কাজ'
+                : isVideoView
+                ? 'পেন্ডিং ভিডিও কাজ'
+                : 'পেন্ডিং অর্ডার'
+            }
             value={currentStats.pendingOrders}
             icon={Clock}
             colorScheme="amber"
-            onClick={() => navigate('/orders?status=PENDING')}
-          />
-          <StatCard
-            title="অডিও কাজ চলমান"
-            value={currentStats.audioInProgress}
-            icon={Headphones}
-            colorScheme="blue"
             onClick={() =>
               navigate(
-                hasRole(['SUPER_ADMIN', 'AUDIO_DESIGNER'])
-                  ? '/audio?status=AUDIO_IN_PROGRESS'
-                  : '/orders?status=AUDIO_IN_PROGRESS'
+                isAudioView
+                  ? '/audio?status=AUDIO_PENDING'
+                  : isVideoView
+                  ? '/video?status=VIDEO_PENDING'
+                  : '/orders?status=PENDING'
               )
             }
           />
-          <StatCard
-            title="ভিডিও কাজ চলমান"
-            value={currentStats.videoInProgress}
-            icon={Video}
-            colorScheme="cyan"
-            onClick={() =>
-              navigate(
-                hasRole(['SUPER_ADMIN', 'VIDEO_EDITOR'])
-                  ? '/video?status=VIDEO_IN_PROGRESS'
-                  : '/orders?status=VIDEO_IN_PROGRESS'
-              )
-            }
-          />
+          {!isVideoView && (
+            <StatCard
+              title="অডিও কাজ চলমান"
+              value={currentStats.audioInProgress}
+              icon={Headphones}
+              colorScheme="blue"
+              onClick={() =>
+                navigate(
+                  hasRole(['SUPER_ADMIN', 'AUDIO_DESIGNER'])
+                    ? '/audio?status=AUDIO_IN_PROGRESS'
+                    : '/orders?status=AUDIO_IN_PROGRESS'
+                )
+              }
+            />
+          )}
+          {isAudioView && (
+            <StatCard
+              title="অডিও সম্পন্ন"
+              value={currentStats.audioCompleted}
+              icon={CheckCircle}
+              colorScheme="cyan"
+              onClick={() => navigate('/audio?status=COMPLETED')}
+            />
+          )}
+          {!isAudioView && (
+            <StatCard
+              title="ভিডিও কাজ চলমান"
+              value={currentStats.videoInProgress}
+              icon={Video}
+              colorScheme="cyan"
+              onClick={() =>
+                navigate(
+                  hasRole(['SUPER_ADMIN', 'VIDEO_EDITOR'])
+                    ? '/video?status=VIDEO_IN_PROGRESS'
+                    : '/orders?status=VIDEO_IN_PROGRESS'
+                )
+              }
+            />
+          )}
+          {isVideoView && (
+            <StatCard
+              title="ভিডিও সম্পন্ন"
+              value={currentStats.videoCompleted}
+              icon={CheckCircle}
+              colorScheme="blue"
+              onClick={() => navigate('/video?status=COMPLETED')}
+            />
+          )}
           <StatCard
             title="ডেলিভারি সম্পন্ন"
             value={currentStats.delivered}
@@ -531,7 +611,7 @@ export const DashboardPage: React.FC = () => {
             colorScheme="emerald"
             onClick={() =>
               navigate(
-                hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER'])
+                !isAudioView && !isVideoView && hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER'])
                   ? '/delivery?section=completed'
                   : '/orders?status=DELIVERED'
               )
