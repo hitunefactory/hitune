@@ -15,7 +15,7 @@ import { dataService } from '../../services/dataService'
 import { Order, TaskSubmission } from '../../types/database'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useAuth } from '../../contexts/AuthContext'
-import { formatBengaliDate, formatBengaliNumber } from '../../lib/utils'
+import { formatBengaliDate, formatBengaliNumber, getOrderDisplayNames } from '../../lib/utils'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
 
 export const QualityControlPage: React.FC = () => {
@@ -125,6 +125,7 @@ export const QualityControlPage: React.FC = () => {
         ) : (
           qcOrders.map((ord) => {
             const isAudioQc = ord.overall_status === 'AUDIO_QC'
+            const { primaryName, songTitle } = getOrderDisplayNames(ord)
 
             return (
               <div
@@ -140,11 +141,15 @@ export const QualityControlPage: React.FC = () => {
                         ({ord.category?.name_bn})
                       </span>
                     </div>
-                    <h3 className="font-semibold text-slate-200 text-sm">{ord.title}</h3>
+                    <div className="space-y-0.5">
+                      <h3 className="font-semibold text-white text-sm">{primaryName}</h3>
+                      {songTitle && (
+                        <div className="text-xs text-slate-300">{songTitle}</div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="text-right text-xs text-slate-400">
-                    <div>ক্লায়েন্ট: <span className="text-slate-200 font-medium">{ord.client_name}</span></div>
                     <div>ডেডলাইন: <span className="text-amber-400 font-medium">{formatBengaliDate(ord.deadline)}</span></div>
                   </div>
                 </div>

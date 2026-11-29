@@ -8,7 +8,7 @@ import {
 import { dataService } from '../../services/dataService'
 import { Payment, Order, PaymentMethod } from '../../types/database'
 import { useAuth } from '../../contexts/AuthContext'
-import { formatBengaliDate, formatBengaliNumber, formatCurrency } from '../../lib/utils'
+import { formatBengaliDate, formatBengaliNumber, formatCurrency, getOrderDisplayNames } from '../../lib/utils'
 import { PAYMENT_METHOD_MAP_BN } from '../../lib/constants'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
 import { CustomSelect } from '../../components/ui/CustomSelect'
@@ -264,11 +264,14 @@ export const AccountingPage: React.FC = () => {
                   title="অর্ডার নির্বাচন করুন"
                   placeholder="অর্ডার বেছে নিন..."
                   searchPlaceholder="অর্ডার নং বা শিরোনাম লিখুন..."
-                  options={orders.map((o) => ({
-                    value: o.id,
-                    label: `${o.order_number}: ${o.title}`,
-                    description: `বকেয়া: ${formatCurrency(o.due_amount)}`,
-                  }))}
+                  options={orders.map((o) => {
+                    const { primaryName, songTitle } = getOrderDisplayNames(o)
+                    return {
+                      value: o.id,
+                      label: `${primaryName} (${o.order_number})`,
+                      description: `${songTitle ? `${songTitle} • ` : ''}বকেয়া: ${formatCurrency(o.due_amount)}`,
+                    }
+                  })}
                 />
               </div>
 

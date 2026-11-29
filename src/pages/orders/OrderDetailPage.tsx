@@ -32,7 +32,7 @@ import { dataService } from '../../services/dataService'
 import { Order, TaskSubmission, Revision, OrderComment, Profile, PaymentMethod } from '../../types/database'
 import { StatusBadge, PaymentBadge } from '../../components/ui/StatusBadge'
 import { useAuth } from '../../contexts/AuthContext'
-import { formatBengaliNumber, formatBengaliDate, formatCurrency } from '../../lib/utils'
+import { formatBengaliNumber, formatBengaliDate, formatCurrency, getOrderDisplayNames } from '../../lib/utils'
 import { PAYMENT_METHOD_MAP_BN } from '../../lib/constants'
 import { InvoiceModal } from '../../components/orders/InvoiceModal'
 import { EditOrderModal } from '../../components/orders/EditOrderModal'
@@ -304,6 +304,7 @@ export const OrderDetailPage: React.FC = () => {
   })()
 
   const activeStageIdx = steps.findIndex((s) => s.key === activeStageKey)
+  const { primaryName: orderPrimaryName, songTitle: orderSongTitle } = getOrderDisplayNames(order)
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -321,11 +322,16 @@ export const OrderDetailPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-white text-xl tracking-tight">
-                {order.order_number}
+                {orderPrimaryName}
               </span>
               <StatusBadge status={order.overall_status} />
             </div>
-            <h1 className="text-sm font-medium text-slate-300 mt-0.5">{order.title}</h1>
+            {orderSongTitle && (
+              <h1 className="text-sm font-medium text-slate-300 mt-0.5">
+                {orderSongTitle}
+              </h1>
+            )}
+            <div className="text-xs font-mono text-slate-400 mt-0.5">{order.order_number}</div>
           </div>
         </div>
 
@@ -1040,7 +1046,10 @@ export const OrderDetailPage: React.FC = () => {
             </div>
 
             <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1.5 text-xs">
-              <div className="font-semibold text-slate-200">{order.title}</div>
+              <div className="font-semibold text-white">{orderPrimaryName}</div>
+              {orderSongTitle && (
+                <div className="text-[11px] text-slate-300">{orderSongTitle}</div>
+              )}
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 সতর্কতা: একবার মুছে ফেললে এই অর্ডারের তথ্য, পেমেন্ট হিসাব ও অভ্যন্তরীণ আলোচনা স্থায়ীভাবে অপসারিত হবে।
               </p>

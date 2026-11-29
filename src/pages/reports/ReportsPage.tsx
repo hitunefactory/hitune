@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { dataService } from '../../services/dataService'
 import { Order, Payment, Expense } from '../../types/database'
-import { formatBengaliDate, formatBengaliNumber, formatCurrency } from '../../lib/utils'
+import { formatBengaliDate, formatBengaliNumber, formatCurrency, getOrderDisplayNames } from '../../lib/utils'
 
 export const ReportsPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([])
@@ -140,8 +140,8 @@ export const ReportsPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#0b1120] text-slate-400 border-b border-slate-800 print:bg-gray-100 print:text-black">
                 <tr>
-                  <th className="py-2.5 px-3 whitespace-nowrap">কাজের শিরোনাম</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">ক্লায়েন্ট</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">ক্লায়েন্ট ও গানের নাম</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">মোবাইল</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">স্ট্যাটাস</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">অর্ডার নং</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">ক্যাটাগরি</th>
@@ -150,17 +150,25 @@ export const ReportsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-300 print:divide-gray-300 print:text-black">
-                {orders.map((o) => (
-                  <tr key={o.id}>
-                    <td className="py-2 px-3 font-medium">{o.title}</td>
-                    <td className="py-2 px-3">{o.client_name} ({o.client_phone})</td>
-                    <td className="py-2 px-3">{o.overall_status}</td>
-                    <td className="py-2 px-3 font-semibold">{o.order_number}</td>
-                    <td className="py-2 px-3">{o.category?.name_bn}</td>
-                    <td className="py-2 px-3 text-right font-medium">{formatCurrency(o.total_amount)}</td>
-                    <td className="py-2 px-3 text-right font-medium text-amber-400 print:text-black">{formatCurrency(o.due_amount)}</td>
-                  </tr>
-                ))}
+                {orders.map((o) => {
+                  const { primaryName, songTitle } = getOrderDisplayNames(o)
+                  return (
+                    <tr key={o.id}>
+                      <td className="py-2 px-3">
+                        <div className="font-semibold text-white print:text-black">{primaryName}</div>
+                        {songTitle && (
+                          <div className="text-[11px] text-slate-400 print:text-gray-600">{songTitle}</div>
+                        )}
+                      </td>
+                      <td className="py-2 px-3">{o.client_phone || '-'}</td>
+                      <td className="py-2 px-3">{o.overall_status}</td>
+                      <td className="py-2 px-3 font-semibold">{o.order_number}</td>
+                      <td className="py-2 px-3">{o.category?.name_bn}</td>
+                      <td className="py-2 px-3 text-right font-medium">{formatCurrency(o.total_amount)}</td>
+                      <td className="py-2 px-3 text-right font-medium text-amber-400 print:text-black">{formatCurrency(o.due_amount)}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

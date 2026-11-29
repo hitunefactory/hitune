@@ -17,7 +17,7 @@ import { StatusBadge, PaymentBadge } from '../../components/ui/StatusBadge'
 import { dataService } from '../../services/dataService'
 import { Order, OrderCategory, OrderOverallStatus, Profile } from '../../types/database'
 import { STATUS_MAP_BN } from '../../lib/constants'
-import { formatBengaliNumber, formatBengaliDate, formatCurrency, getLocalDateString } from '../../lib/utils'
+import { formatBengaliNumber, formatBengaliDate, formatCurrency, getLocalDateString, getOrderDisplayNames } from '../../lib/utils'
 import { useAuth } from '../../contexts/AuthContext'
 import { EditOrderModal } from '../../components/orders/EditOrderModal'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
@@ -260,83 +260,89 @@ export const OrdersListPage: React.FC = () => {
           <div>
             {/* Mobile Cards View (Visible on mobile screens) */}
             <div className="block sm:hidden divide-y divide-slate-800/80">
-              {filteredOrders.map((ord) => (
-                <div key={ord.id} className="p-4 space-y-3 hover:bg-slate-800/30 transition">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-white text-sm leading-snug">{ord.title}</div>
-                      <div className="text-xs text-blue-400 mt-0.5">
-                        {ord.category?.name_bn || 'কাস্টম'} • <span className="font-mono text-slate-300">{ord.order_number}</span>
+              {filteredOrders.map((ord) => {
+                const { primaryName, songTitle } = getOrderDisplayNames(ord)
+                return (
+                  <div key={ord.id} className="p-4 space-y-3 hover:bg-slate-800/30 transition">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-white text-sm leading-snug">{primaryName}</div>
+                        {songTitle && (
+                          <div className="text-xs text-slate-300 mt-0.5 line-clamp-2">{songTitle}</div>
+                        )}
+                        <div className="text-xs text-blue-400 mt-0.5">
+                          {ord.category?.name_bn || 'কাস্টম'} • <span className="font-mono text-slate-300">{ord.order_number}</span>
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <StatusBadge status={ord.overall_status} />
                       </div>
                     </div>
-                    <div className="shrink-0">
-                      <StatusBadge status={ord.overall_status} />
-                    </div>
-                  </div>
 
-                  <div className="flex items-start justify-between text-xs text-slate-300 pt-1">
-                    <div>
-                      <span className="text-slate-400">ক্লায়েন্ট: </span>
-                      <span className="font-medium text-slate-200">{ord.client_name}</span>
-                      {ord.client_phone && (
-                        <span className="text-slate-400 block font-mono text-[11px] mt-0.5">{ord.client_phone}</span>
-                      )}
+                    <div className="flex items-start justify-between text-xs text-slate-300 pt-1">
+                      <div>
+                        {ord.client_phone ? (
+                          <span className="text-emerald-400 block font-mono text-[11px] mt-0.5">{ord.client_phone}</span>
+                        ) : (
+                          <span className="text-slate-500 text-[11px]">নম্বর নেই</span>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold text-white">{formatCurrency(ord.total_amount)}</div>
+                        {ord.due_amount > 0 ? (
+                          <div className="text-[11px] text-amber-400">বকেয়া: {formatCurrency(ord.due_amount)}</div>
+                        ) : (
+                          <div className="text-[11px] text-emerald-400">পরিশোধিত</div>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold text-white">{formatCurrency(ord.total_amount)}</div>
-                      {ord.due_amount > 0 ? (
-                        <div className="text-[11px] text-amber-400">বকেয়া: {formatCurrency(ord.due_amount)}</div>
-                      ) : (
-                        <div className="text-[11px] text-emerald-400">পরিশোধিত</div>
-                      )}
-                    </div>
-                  </div>
 
-                  <div className="pt-2 flex items-center justify-between border-t border-slate-800/60">
-                    <div className="flex items-center gap-1.5 text-[11px]">
-                      {ord.audio_required && (
-                        <span className="px-2 py-0.5 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30 font-medium">
-                          অডিও
-                        </span>
-                      )}
-                      {ord.video_required && (
-                        <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-medium">
-                          ভিডিও
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Link
-                        to={`/orders/${ord.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>বিস্তারিত</span>
-                      </Link>
-                      {canManageOrders && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setEditingOrder(ord)}
-                            className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700/80 transition cursor-pointer"
-                            title="সম্পাদনা করুন"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingOrder(ord)}
-                            className="p-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 text-rose-400 border border-rose-500/30 transition cursor-pointer"
-                            title="মুছে ফেলুন"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
+                    <div className="pt-2 flex items-center justify-between border-t border-slate-800/60">
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        {ord.audio_required && (
+                          <span className="px-2 py-0.5 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30 font-medium">
+                            অডিও
+                          </span>
+                        )}
+                        {ord.video_required && (
+                          <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-medium">
+                            ভিডিও
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          to={`/orders/${ord.id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>বিস্তারিত</span>
+                        </Link>
+                        {canManageOrders && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEditingOrder(ord)}
+                              className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700/80 transition cursor-pointer"
+                              title="সম্পাদনা করুন"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingOrder(ord)}
+                              className="p-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 text-rose-400 border border-rose-500/30 transition cursor-pointer"
+                              title="মুছে ফেলুন"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
             {/* Desktop Table (Visible on sm and larger screens) */}
@@ -344,8 +350,8 @@ export const OrdersListPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#0b1120]/80 text-slate-400 border-b border-slate-800">
                   <tr>
-                    <th className="py-3.5 px-4 font-semibold whitespace-nowrap">কাজের শিরোনাম</th>
-                    <th className="py-3.5 px-4 font-semibold whitespace-nowrap">ক্লায়েন্ট</th>
+                    <th className="py-3.5 px-4 font-semibold whitespace-nowrap">ক্লায়েন্ট ও গানের নাম</th>
+                    <th className="py-3.5 px-4 font-semibold whitespace-nowrap">ক্যাটাগরি ও মোবাইল</th>
                     <th className="py-3.5 px-4 font-semibold whitespace-nowrap">স্ট্যাটাস</th>
                     <th className="py-3.5 px-4 font-semibold whitespace-nowrap">অর্ডার নং</th>
                     <th className="py-3.5 px-4 font-semibold text-right whitespace-nowrap">মূল্য / বকেয়া</th>
@@ -355,20 +361,26 @@ export const OrdersListPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                  {filteredOrders.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3.5 px-4 max-w-[200px] truncate" title={ord.title}>
-                        <div className="font-semibold text-slate-100 truncate">{ord.title}</div>
-                        <div className="text-[11px] text-blue-400/90 truncate">
-                          {ord.category?.name_bn || 'কাস্টম'}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-medium text-slate-200">{ord.client_name}</div>
-                        {ord.client_phone && (
-                          <div className="text-[11px] text-slate-400">{ord.client_phone}</div>
-                        )}
-                      </td>
+                  {filteredOrders.map((ord) => {
+                    const { primaryName, songTitle } = getOrderDisplayNames(ord)
+                    return (
+                      <tr key={ord.id} className="hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 max-w-[240px]" title={songTitle ? `${primaryName} — ${songTitle}` : primaryName}>
+                          <div className="font-semibold text-slate-100 truncate">{primaryName}</div>
+                          {songTitle && (
+                            <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                              {songTitle}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="text-[11px] text-blue-400/90 font-medium">
+                            {ord.category?.name_bn || 'কাস্টম'}
+                          </div>
+                          {ord.client_phone && (
+                            <div className="text-[11px] text-slate-400 font-mono mt-0.5">{ord.client_phone}</div>
+                          )}
+                        </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <StatusBadge status={ord.overall_status} />
                       </td>
@@ -436,7 +448,8 @@ export const OrdersListPage: React.FC = () => {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -470,7 +483,10 @@ export const OrdersListPage: React.FC = () => {
             </div>
 
             <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1.5 text-xs">
-              <div className="font-semibold text-slate-200">{deletingOrder.title}</div>
+              <div className="font-semibold text-slate-200">{getOrderDisplayNames(deletingOrder).primaryName}</div>
+              {getOrderDisplayNames(deletingOrder).songTitle && (
+                <div className="text-[11px] text-slate-300">{getOrderDisplayNames(deletingOrder).songTitle}</div>
+              )}
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 সতর্কতা: একবার মুছে ফেললে এই অর্ডারের তথ্য, পেমেন্ট হিসাব ও অভ্যন্তরীণ আলোচনা স্থায়ীভাবে অপসারিত হবে।
               </p>

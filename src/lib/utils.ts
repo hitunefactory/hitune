@@ -56,3 +56,26 @@ export function formatBengaliDate(dateInput: string | Date | null | undefined): 
 
   return `${day} ${month}, ${year}`
 }
+
+/**
+ * Returns the primary display heading (client name first) and secondary line
+ * (song title / work title) so every order row shows Client Name above Song Name.
+ */
+export function getOrderDisplayNames(order: {
+  title?: string | null
+  client_name?: string | null
+  details?: { election_details?: { song_title?: string } } | Array<{ election_details?: { song_title?: string } }> | null
+}): { primaryName: string; songTitle: string | null } {
+  const clientName = (order.client_name || '').trim()
+  const detailsObj = Array.isArray(order.details) ? order.details[0] : order.details
+  const workTitle = (detailsObj?.election_details?.song_title || order.title || '').trim()
+
+  if (!clientName) {
+    return { primaryName: workTitle || 'নতুন অর্ডার', songTitle: null }
+  }
+
+  return {
+    primaryName: clientName,
+    songTitle: workTitle && workTitle !== clientName ? workTitle : null,
+  }
+}

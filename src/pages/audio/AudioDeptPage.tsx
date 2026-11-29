@@ -20,7 +20,7 @@ import { dataService } from '../../services/dataService'
 import { Order, OrderOverallStatus } from '../../types/database'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useAuth } from '../../contexts/AuthContext'
-import { formatBengaliNumber } from '../../lib/utils'
+import { formatBengaliNumber, getOrderDisplayNames } from '../../lib/utils'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
 
 export const AudioDeptPage: React.FC = () => {
@@ -248,6 +248,7 @@ export const AudioDeptPage: React.FC = () => {
           filteredOrders.map((ord) => {
             const isTarget = targetOrderId === ord.id || targetOrderId === ord.order_number
             const isPending = ord.overall_status === 'AUDIO_PENDING' || ord.overall_status === 'NEW'
+            const { primaryName, songTitle } = getOrderDisplayNames(ord)
 
             return (
               <div
@@ -269,18 +270,17 @@ export const AudioDeptPage: React.FC = () => {
                     <StatusBadge status={ord.overall_status} />
                   </div>
 
-                  <h3 className="font-semibold text-slate-100 text-sm line-clamp-1">{ord.title}</h3>
+                  <h3 className="font-semibold text-white text-sm">{primaryName}</h3>
+                  {songTitle && (
+                    <div className="text-xs text-slate-300 line-clamp-2">{songTitle}</div>
+                  )}
                   <div className="text-xs text-blue-400/90 font-medium">
                     {ord.category?.name_bn || 'কাস্টম অর্ডার'}
                   </div>
 
-                  {/* Client and Phone */}
-                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] space-y-1">
-                    <div className="flex items-center justify-between text-slate-300">
-                      <span className="text-slate-400">ক্লায়েন্ট / প্রার্থী:</span>
-                      <span className="font-semibold text-white">{ord.client_name}</span>
-                    </div>
-                    {ord.client_phone && (
+                  {/* Client Phone */}
+                  {ord.client_phone && (
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] space-y-1">
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-400">WhatsApp / ফোন:</span>
                         <a
@@ -293,8 +293,8 @@ export const AudioDeptPage: React.FC = () => {
                           <span>{ord.client_phone}</span>
                         </a>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {ord.overall_status === 'AUDIO_REVISION' && (
                     <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs space-y-1">
@@ -388,7 +388,10 @@ export const AudioDeptPage: React.FC = () => {
             </div>
 
             <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1.5 text-xs">
-              <div className="font-semibold text-slate-200">{confirmOrder.title}</div>
+              <div className="font-semibold text-white">{getOrderDisplayNames(confirmOrder).primaryName}</div>
+              {getOrderDisplayNames(confirmOrder).songTitle && (
+                <div className="text-[11px] text-slate-300">{getOrderDisplayNames(confirmOrder).songTitle}</div>
+              )}
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 {confirmOrder.video_required
                   ? 'অডিও কাজ সম্পন্ন হলে এই কাজটি স্বয়ংক্রিয়ভাবে ভিডিও প্রোডাকশন বিভাগের কাছে চলে যাবে।'

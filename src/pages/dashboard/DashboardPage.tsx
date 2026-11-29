@@ -31,7 +31,7 @@ import { StatCard } from '../../components/dashboard/StatCard'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { dataService } from '../../services/dataService'
 import { Order, Payment } from '../../types/database'
-import { formatBengaliNumber, formatBengaliDate, formatCurrency, getLocalDateString } from '../../lib/utils'
+import { formatBengaliNumber, formatBengaliDate, formatCurrency, getLocalDateString, getOrderDisplayNames } from '../../lib/utils'
 import {
   BarChart,
   Bar,
@@ -320,6 +320,7 @@ export const DashboardPage: React.FC = () => {
               const dest = task._taskType === 'audio'
                 ? `/audio?orderId=${task.id}`
                 : `/video?orderId=${task.id}`
+              const { primaryName, songTitle } = getOrderDisplayNames(task)
               return (
                 <button
                   key={task.id}
@@ -341,8 +342,16 @@ export const DashboardPage: React.FC = () => {
 
                   {/* Info */}
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-white leading-snug truncate">{task.title}</div>
-                    <div className="text-xs text-slate-400 mt-0.5 font-mono">{task.order_number}</div>
+                    <div className="text-sm font-semibold text-white leading-snug truncate">{primaryName}</div>
+                    <div className="text-xs text-slate-400 mt-0.5 truncate">
+                      {songTitle && (
+                        <>
+                          <span className="text-slate-300">{songTitle}</span>
+                          <span className="mx-1.5 text-slate-600">•</span>
+                        </>
+                      )}
+                      <span className="font-mono">{task.order_number}</span>
+                    </div>
                   </div>
 
                   {/* Status badge */}
@@ -391,28 +400,37 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="divide-y divide-slate-800/60">
-            {displayedDeliveryOrders.map((ord) => (
-              <button
-                key={ord.id}
-                type="button"
-                onClick={() => navigate(`/delivery?orderId=${ord.id}`)}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-800/40 active:bg-slate-800/60 transition group cursor-pointer"
-              >
-                <div className="shrink-0 h-9 w-9 rounded-xl bg-teal-600/20 text-teal-400 flex items-center justify-center">
-                  <Truck className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-white leading-snug truncate">{ord.title}</div>
-                  <div className="text-xs text-slate-400 mt-0.5 truncate">
-                    <span className="font-mono">{ord.order_number}</span> • {ord.client_name}
+            {displayedDeliveryOrders.map((ord) => {
+              const { primaryName, songTitle } = getOrderDisplayNames(ord)
+              return (
+                <button
+                  key={ord.id}
+                  type="button"
+                  onClick={() => navigate(`/delivery?orderId=${ord.id}`)}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-800/40 active:bg-slate-800/60 transition group cursor-pointer"
+                >
+                  <div className="shrink-0 h-9 w-9 rounded-xl bg-teal-600/20 text-teal-400 flex items-center justify-center">
+                    <Truck className="h-4 w-4" />
                   </div>
-                </div>
-                <div className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">
-                  ডেলিভারি দিন
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-slate-300 shrink-0 transition" />
-              </button>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-white leading-snug truncate">{primaryName}</div>
+                    <div className="text-xs text-slate-400 mt-0.5 truncate">
+                      {songTitle && (
+                        <>
+                          <span className="text-slate-300">{songTitle}</span>
+                          <span className="mx-1.5 text-slate-600">•</span>
+                        </>
+                      )}
+                      <span className="font-mono">{ord.order_number}</span>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">
+                    ডেলিভারি দিন
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-slate-300 shrink-0 transition" />
+                </button>
+              )
+            })}
           </div>
 
           {hiddenDeliveryCount > 0 && (
@@ -614,57 +632,63 @@ export const DashboardPage: React.FC = () => {
           <div>
             {/* Mobile Cards View (sm:hidden) */}
             <div className="block sm:hidden divide-y divide-slate-800/80">
-              {filteredOrders.map((ord) => (
-                <div key={ord.id} className="p-4 space-y-3 hover:bg-slate-800/30 transition">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-white text-sm leading-snug">{ord.title}</div>
-                      <div className="text-xs text-blue-400 mt-0.5">
-                        {ord.category?.name_bn || 'কাস্টম'} • <span className="font-mono text-slate-300">{ord.order_number}</span>
+              {filteredOrders.map((ord) => {
+                const { primaryName, songTitle } = getOrderDisplayNames(ord)
+                return (
+                  <div key={ord.id} className="p-4 space-y-3 hover:bg-slate-800/30 transition">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-white text-sm leading-snug">{primaryName}</div>
+                        {songTitle && (
+                          <div className="text-xs text-slate-300 mt-0.5 line-clamp-2">{songTitle}</div>
+                        )}
+                        <div className="text-xs text-blue-400 mt-0.5">
+                          {ord.category?.name_bn || 'কাস্টম'} • <span className="font-mono text-slate-300">{ord.order_number}</span>
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <StatusBadge status={ord.overall_status} />
                       </div>
                     </div>
-                    <div className="shrink-0">
-                      <StatusBadge status={ord.overall_status} />
-                    </div>
-                  </div>
 
-                  <div className="flex items-start justify-between text-xs text-slate-300 pt-1">
-                    <div>
-                      <span className="text-slate-400">ক্লায়েন্ট: </span>
-                      <span className="font-medium text-slate-200">{ord.client_name}</span>
-                      {ord.client_phone && (
-                        <a
-                          href={`https://wa.me/88${ord.client_phone.replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 font-mono mt-0.5"
-                        >
-                          <Phone className="h-3 w-3" />
-                          <span>{ord.client_phone}</span>
-                        </a>
-                      )}
+                    <div className="flex items-start justify-between text-xs text-slate-300 pt-1">
+                      <div>
+                        {ord.client_phone ? (
+                          <a
+                            href={`https://wa.me/88${ord.client_phone.replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 font-mono mt-0.5"
+                          >
+                            <Phone className="h-3 w-3" />
+                            <span>{ord.client_phone}</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">নম্বর নেই</span>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold text-white">{formatCurrency(ord.total_amount)}</div>
+                        {ord.due_amount > 0 ? (
+                          <div className="text-[11px] text-amber-400">বকেয়া: {formatCurrency(ord.due_amount)}</div>
+                        ) : (
+                          <div className="text-[11px] text-emerald-400">পরিশোধিত</div>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold text-white">{formatCurrency(ord.total_amount)}</div>
-                      {ord.due_amount > 0 ? (
-                        <div className="text-[11px] text-amber-400">বকেয়া: {formatCurrency(ord.due_amount)}</div>
-                      ) : (
-                        <div className="text-[11px] text-emerald-400">পরিশোধিত</div>
-                      )}
-                    </div>
-                  </div>
 
-                  <div className="pt-2 flex items-center justify-end border-t border-slate-800/60">
-                    <Link
-                      to={`/orders/${ord.id}`}
-                      className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition inline-flex items-center gap-1.5"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>বিস্তারিত দেখুন</span>
-                    </Link>
+                    <div className="pt-2 flex items-center justify-end border-t border-slate-800/60">
+                      <Link
+                        to={`/orders/${ord.id}`}
+                        className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition inline-flex items-center gap-1.5"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>বিস্তারিত দেখুন</span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
             {/* Desktop Table View (hidden sm:block) */}
@@ -672,8 +696,8 @@ export const DashboardPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#0b1120]/70 text-slate-400 border-b border-slate-800/80">
                   <tr>
-                    <th className="py-3 px-4 font-semibold whitespace-nowrap">কাজের শিরোনাম</th>
-                    <th className="py-3 px-4 font-semibold whitespace-nowrap">ক্লায়েন্ট</th>
+                    <th className="py-3 px-4 font-semibold whitespace-nowrap">ক্লায়েন্ট ও গানের নাম</th>
+                    <th className="py-3 px-4 font-semibold whitespace-nowrap">ক্যাটাগরি ও মোবাইল</th>
                     <th className="py-3 px-4 font-semibold whitespace-nowrap">স্ট্যাটাস</th>
                     <th className="py-3 px-4 font-semibold whitespace-nowrap">অর্ডার নং</th>
                     <th className="py-3 px-4 font-semibold text-right whitespace-nowrap">মোট / বকেয়া</th>
@@ -682,26 +706,30 @@ export const DashboardPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                  {filteredOrders.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3.5 px-4 max-w-[200px] truncate" title={ord.title}>
-                        <div className="font-medium text-slate-100 truncate">{ord.title}</div>
-                        <div className="text-[11px] text-blue-400/90 truncate">{ord.category?.name_bn || 'কাস্টম'}</div>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-medium text-slate-200">{ord.client_name}</div>
-                        {ord.client_phone && (
-                          <a
-                            href={`https://wa.me/88${ord.client_phone.replace(/\D/g, '')}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 font-mono"
-                          >
-                            <Phone className="h-3 w-3" />
-                            <span>{ord.client_phone}</span>
-                          </a>
-                        )}
-                      </td>
+                  {filteredOrders.map((ord) => {
+                    const { primaryName, songTitle } = getOrderDisplayNames(ord)
+                    return (
+                      <tr key={ord.id} className="hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 max-w-[240px]" title={songTitle ? `${primaryName} — ${songTitle}` : primaryName}>
+                          <div className="font-semibold text-slate-100 truncate">{primaryName}</div>
+                          {songTitle && (
+                            <div className="text-[11px] text-slate-400 truncate mt-0.5">{songTitle}</div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="text-[11px] text-blue-400/90 font-medium">{ord.category?.name_bn || 'কাস্টম'}</div>
+                          {ord.client_phone && (
+                            <a
+                              href={`https://wa.me/88${ord.client_phone.replace(/\D/g, '')}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 font-mono mt-0.5"
+                            >
+                              <Phone className="h-3 w-3" />
+                              <span>{ord.client_phone}</span>
+                            </a>
+                          )}
+                        </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <StatusBadge status={ord.overall_status} />
                       </td>
@@ -728,7 +756,8 @@ export const DashboardPage: React.FC = () => {
                         </Link>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
