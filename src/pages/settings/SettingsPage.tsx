@@ -21,6 +21,7 @@ import { checkSupabaseHealth, isSupabaseConfigured, SupabaseHealth } from '../..
 import { dataService } from '../../services/dataService'
 import { OrderCategory, DynamicFormType } from '../../types/database'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 export const SettingsPage: React.FC = () => {
   const [health, setHealth] = useState<SupabaseHealth | null>(null)
@@ -312,16 +313,18 @@ export const SettingsPage: React.FC = () => {
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-300">ডাইনামিক ফর্ম ধরন</label>
-                <select
+                <CustomSelect
                   value={catFormType}
-                  onChange={(e) => setCatFormType(e.target.value as DynamicFormType)}
-                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                >
-                  <option value="GENERAL">সাধারণ ফর্ম (General)</option>
-                  <option value="ELECTION">নির্বাচনী প্রচারণা গান ফর্ম (Election)</option>
-                  <option value="WAZ">ওয়াজ মাহফিল মাইকিং ফর্ম (Waz)</option>
-                  <option value="SCHOOL">স্কুল / মাদ্রাসা ভর্তি ফর্ম (School)</option>
-                </select>
+                  onChange={(val) => setCatFormType(val as DynamicFormType)}
+                  title="ডাইনামিক ফর্ম ধরন নির্বাচন করুন"
+                  searchable={false}
+                  options={[
+                    { value: 'GENERAL', label: 'সাধারণ ফর্ম (General)' },
+                    { value: 'ELECTION', label: 'নির্বাচনী প্রচারণা গান ফর্ম (Election)' },
+                    { value: 'WAZ', label: 'ওয়াজ মাহফিল মাইকিং ফর্ম (Waz)' },
+                    { value: 'SCHOOL', label: 'স্কুল / মাদ্রাসা ভর্তি ফর্ম (School)' },
+                  ]}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">

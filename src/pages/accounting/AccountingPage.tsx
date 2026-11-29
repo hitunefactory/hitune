@@ -2,18 +2,9 @@ import React, { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Wallet,
-  DollarSign,
-  TrendingUp,
-  AlertCircle,
   Plus,
   Receipt,
-  FileSpreadsheet,
-  Calendar,
-  Layers,
-  ArrowUpRight,
-  CreditCard,
   Building2,
-  CheckCircle,
 } from 'lucide-react'
 import { dataService } from '../../services/dataService'
 import { Payment, Expense, ExpenseCategory, Order, PaymentMethod } from '../../types/database'
@@ -21,6 +12,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { formatBengaliDate, formatBengaliNumber, formatCurrency, getLocalDateString } from '../../lib/utils'
 import { PAYMENT_METHOD_MAP_BN } from '../../lib/constants'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 export const AccountingPage: React.FC = () => {
   const { user } = useAuth()
@@ -160,7 +152,6 @@ export const AccountingPage: React.FC = () => {
   const totalReceived = payments.reduce((sum, p) => sum + Number(p.amount), 0)
   const totalDue = orders.reduce((sum, o) => sum + Number(o.due_amount), 0)
   const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
-  const netCash = totalReceived - totalExpenses
 
   return (
     <div className="space-y-6">
@@ -185,7 +176,7 @@ export const AccountingPage: React.FC = () => {
       </div>
 
       {/* Financial Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-600/15 to-emerald-500/5 border border-emerald-500/30 space-y-1 shadow-lg">
           <span className="text-xs text-emerald-300 font-medium block">আদায়কৃত পেমেন্ট</span>
           <div className="text-xl sm:text-2xl font-bold text-white flex items-baseline gap-1">
@@ -199,22 +190,6 @@ export const AccountingPage: React.FC = () => {
           <div className="text-xl sm:text-2xl font-bold text-white flex items-baseline gap-1">
             <span className="text-amber-400">৳</span>
             <span>{formatBengaliNumber(totalDue)}</span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-rose-600/15 to-rose-500/5 border border-rose-500/30 space-y-1 shadow-lg">
-          <span className="text-xs text-rose-300 font-medium block">মোট খরচ</span>
-          <div className="text-xl sm:text-2xl font-bold text-white flex items-baseline gap-1">
-            <span className="text-rose-400">৳</span>
-            <span>{formatBengaliNumber(totalExpenses)}</span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-600/15 to-blue-500/5 border border-blue-500/30 space-y-1 shadow-lg">
-          <span className="text-xs text-blue-300 font-medium block">নেট ব্যালেন্স</span>
-          <div className="text-xl sm:text-2xl font-bold text-white flex items-baseline gap-1">
-            <span className="text-blue-400">৳</span>
-            <span>{formatBengaliNumber(netCash)}</span>
           </div>
         </div>
       </div>
@@ -439,17 +414,18 @@ export const AccountingPage: React.FC = () => {
             <form onSubmit={handleCreatePayment} className="space-y-3.5">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">অর্ডার নির্বাচন করুন</label>
-                <select
+                <CustomSelect
                   value={selectedOrderId}
-                  onChange={(e) => setSelectedOrderId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                >
-                  {orders.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.order_number}: {o.title} (বকেয়া: {formatCurrency(o.due_amount)})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedOrderId}
+                  title="অর্ডার নির্বাচন করুন"
+                  placeholder="অর্ডার বেছে নিন..."
+                  searchPlaceholder="অর্ডার নং বা শিরোনাম লিখুন..."
+                  options={orders.map((o) => ({
+                    value: o.id,
+                    label: `${o.order_number}: ${o.title}`,
+                    description: `বকেয়া: ${formatCurrency(o.due_amount)}`,
+                  }))}
+                />
               </div>
 
               <div className="space-y-1">
@@ -466,15 +442,16 @@ export const AccountingPage: React.FC = () => {
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">পেমেন্ট মাধ্যম</label>
-                <select
+                <CustomSelect
                   value={payMethod}
-                  onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                >
-                  {Object.entries(PAYMENT_METHOD_MAP_BN).map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setPayMethod(val as PaymentMethod)}
+                  title="পেমেন্ট মাধ্যম নির্বাচন করুন"
+                  searchable={false}
+                  options={Object.entries(PAYMENT_METHOD_MAP_BN).map(([k, v]) => ({
+                    value: k as PaymentMethod,
+                    label: v,
+                  }))}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -521,15 +498,15 @@ export const AccountingPage: React.FC = () => {
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">ক্যাটাগরি</label>
-                <select
+                <CustomSelect
                   value={expCatId}
-                  onChange={(e) => setExpCatId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                >
-                  {expenseCategories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name_bn}</option>
-                  ))}
-                </select>
+                  onChange={setExpCatId}
+                  title="খরচের ক্যাটাগরি নির্বাচন করুন"
+                  options={expenseCategories.map((c) => ({
+                    value: c.id,
+                    label: c.name_bn,
+                  }))}
+                />
               </div>
 
               <div className="space-y-1">
@@ -557,15 +534,16 @@ export const AccountingPage: React.FC = () => {
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">পেমেন্ট মাধ্যম</label>
-                <select
+                <CustomSelect
                   value={expMethod}
-                  onChange={(e) => setExpMethod(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                >
-                  {Object.entries(PAYMENT_METHOD_MAP_BN).map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setExpMethod(val as PaymentMethod)}
+                  title="পেমেন্ট মাধ্যম নির্বাচন করুন"
+                  searchable={false}
+                  options={Object.entries(PAYMENT_METHOD_MAP_BN).map(([k, v]) => ({
+                    value: k as PaymentMethod,
+                    label: v,
+                  }))}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

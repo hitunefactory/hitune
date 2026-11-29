@@ -19,6 +19,7 @@ import { UserRole } from '../../types/database'
 import { ROLE_LABELS_BN } from '../../lib/constants'
 import { InstallAppButton } from '../../components/pwa/InstallAppButton'
 import { UserAvatar } from '../../components/ui/UserAvatar'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 import { cn } from '../../lib/utils'
 
 export const LoginPage: React.FC = () => {
@@ -403,31 +404,36 @@ export const LoginPage: React.FC = () => {
                   <label className="text-xs font-semibold text-slate-300">
                     স্টুডিও ভূমিকা (Role) <span className="text-rose-500">*</span>
                   </label>
-                  <select
+                  <CustomSelect
                     value={role}
-                    onChange={(e) => setRole(e.target.value as UserRole)}
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  >
-                    {Object.entries(ROLE_LABELS_BN).map(([k, v]) => (
-                      <option key={k} value={k}>{v.title}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setRole(val as UserRole)}
+                    title="স্টুডিও ভূমিকা নির্বাচন করুন"
+                    searchable={false}
+                    className="bg-slate-900"
+                    options={Object.entries(ROLE_LABELS_BN).map(([k, v]) => ({
+                      value: k as UserRole,
+                      label: v.title,
+                    }))}
+                  />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-300">বিভাগ</label>
-                  <select
+                  <CustomSelect
                     value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  >
-                    <option value="MANAGEMENT">ম্যানেজমেন্ট</option>
-                    <option value="AUDIO">অডিও বিভাগ</option>
-                    <option value="VIDEO">ভিডিও বিভাগ</option>
-                    <option value="QC">কোয়ালিটি কন্ট্রোল</option>
-                    <option value="DELIVERY">ডেলিভারি বিভাগ</option>
-                    <option value="ACCOUNTS">হিসাব বিভাগ</option>
-                  </select>
+                    onChange={setDepartment}
+                    title="বিভাগ নির্বাচন করুন"
+                    searchable={false}
+                    className="bg-slate-900"
+                    options={[
+                      { value: 'MANAGEMENT', label: 'ম্যানেজমেন্ট' },
+                      { value: 'AUDIO', label: 'অডিও বিভাগ' },
+                      { value: 'VIDEO', label: 'ভিডিও বিভাগ' },
+                      { value: 'QC', label: 'কোয়ালিটি কন্ট্রোল' },
+                      { value: 'DELIVERY', label: 'ডেলিভারি বিভাগ' },
+                      { value: 'ACCOUNTS', label: 'হিসাব বিভাগ' },
+                    ]}
+                  />
                 </div>
               </div>
 

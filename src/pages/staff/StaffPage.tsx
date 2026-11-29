@@ -13,6 +13,7 @@ import { Profile, UserRole } from '../../types/database'
 import { ROLE_LABELS_BN } from '../../lib/constants'
 import { UserAvatar } from '../../components/ui/UserAvatar'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 export const StaffPage: React.FC = () => {
   const [staffList, setStaffList] = useState<Profile[]>([])
@@ -225,15 +226,16 @@ export const StaffPage: React.FC = () => {
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">ভূমিকা (Role)</label>
-                <select
+                <CustomSelect
                   value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                >
-                  {Object.entries(ROLE_LABELS_BN).map(([k, v]) => (
-                    <option key={k} value={k}>{v.title}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setRole(val as UserRole)}
+                  title="ভূমিকা নির্বাচন করুন"
+                  searchable={false}
+                  options={Object.entries(ROLE_LABELS_BN).map(([k, v]) => ({
+                    value: k as UserRole,
+                    label: v.title,
+                  }))}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

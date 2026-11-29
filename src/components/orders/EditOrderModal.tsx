@@ -5,6 +5,7 @@ import { Order, Profile, OrderPriority } from '../../types/database'
 import { dataService } from '../../services/dataService'
 import { formatBengaliNumber, formatCurrency } from '../../lib/utils'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
+import { CustomSelect } from '../ui/CustomSelect'
 
 interface EditOrderModalProps {
   isOpen: boolean
@@ -230,36 +231,40 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({
             {order.audio_required && (
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-300">দায়িত্বপ্রাপ্ত অডিও ডিজাইনার</label>
-                <select
+                <CustomSelect
                   value={assignedAudioId}
-                  onChange={(e) => setAssignedAudioId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                >
-                  <option value="">অ্যাসাইন করা হয়নি</option>
-                  {audioDesigners.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.bengali_name || s.full_name} ({s.email})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setAssignedAudioId}
+                  title="অডিও ডিজাইনার নির্বাচন করুন"
+                  className="py-2.5"
+                  options={[
+                    { value: '', label: 'অ্যাসাইন করা হয়নি' },
+                    ...audioDesigners.map((s) => ({
+                      value: s.id,
+                      label: s.bengali_name || s.full_name,
+                      description: s.email,
+                    })),
+                  ]}
+                />
               </div>
             )}
 
             {order.video_required && (
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-300">দায়িত্বপ্রাপ্ত ভিডিও এডিটর</label>
-                <select
+                <CustomSelect
                   value={assignedVideoId}
-                  onChange={(e) => setAssignedVideoId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                >
-                  <option value="">অ্যাসাইন করা হয়নি</option>
-                  {videoEditors.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.bengali_name || s.full_name} ({s.email})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setAssignedVideoId}
+                  title="ভিডিও এডিটর নির্বাচন করুন"
+                  className="py-2.5"
+                  options={[
+                    { value: '', label: 'অ্যাসাইন করা হয়নি' },
+                    ...videoEditors.map((s) => ({
+                      value: s.id,
+                      label: s.bengali_name || s.full_name,
+                      description: s.email,
+                    })),
+                  ]}
+                />
               </div>
             )}
           </div>

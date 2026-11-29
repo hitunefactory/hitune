@@ -21,6 +21,7 @@ import { formatBengaliNumber, formatBengaliDate, formatCurrency, getLocalDateStr
 import { useAuth } from '../../contexts/AuthContext'
 import { EditOrderModal } from '../../components/orders/EditOrderModal'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 export const OrdersListPage: React.FC = () => {
   const { hasRole } = useAuth()
@@ -184,50 +185,54 @@ export const OrdersListPage: React.FC = () => {
 
           {/* Category Filter */}
           <div>
-            <select
+            <CustomSelect
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="ALL">সকল ক্যাটাগরি</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name_bn}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedCategory}
+              title="ক্যাটাগরি নির্বাচন করুন"
+              options={[
+                { value: 'ALL', label: 'সকল ক্যাটাগরি' },
+                ...categories.map((c) => ({
+                  value: c.id,
+                  label: c.name_bn,
+                })),
+              ]}
+            />
           </div>
 
           {/* Status Filter */}
           <div>
-            <select
+            <CustomSelect
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="ALL">সকল স্ট্যাটাস</option>
-              <option value="PENDING">সকল পেন্ডিং (অডিও ও ভিডিও)</option>
-              {Object.entries(STATUS_MAP_BN).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedStatus}
+              title="স্ট্যাটাস ফিল্টার"
+              searchPlaceholder="স্ট্যাটাস খুঁজুন..."
+              options={[
+                { value: 'ALL', label: 'সকল স্ট্যাটাস' },
+                { value: 'PENDING', label: 'সকল পেন্ডিং (অডিও ও ভিডিও)' },
+                ...Object.entries(STATUS_MAP_BN).map(([k, v]) => ({
+                  value: k,
+                  label: v.label,
+                })),
+              ]}
+            />
           </div>
 
           {/* Date Filter */}
           <div className="flex items-center gap-2">
-            <select
+            <CustomSelect
               value={selectedDateFilter}
-              onChange={(e) => setSelectedDateFilter(e.target.value as any)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="ALL">সকল সময় (তারিখ)</option>
-              <option value="TODAY">আজকের অর্ডার</option>
-              <option value="YESTERDAY">গতকালের অর্ডার</option>
-              <option value="DAY_BEFORE">গত পরশুর অর্ডার</option>
-              <option value="CUSTOM">নির্দিষ্ট তারিখ...</option>
-            </select>
+              onChange={(val) => setSelectedDateFilter(val as any)}
+              title="সময় নির্বাচন করুন"
+              searchable={false}
+              className="flex-1 min-w-0"
+              options={[
+                { value: 'ALL', label: 'সকল সময় (তারিখ)' },
+                { value: 'TODAY', label: 'আজকের অর্ডার' },
+                { value: 'YESTERDAY', label: 'গতকালের অর্ডার' },
+                { value: 'DAY_BEFORE', label: 'গত পরশুর অর্ডার' },
+                { value: 'CUSTOM', label: 'নির্দিষ্ট তারিখ...' },
+              ]}
+            />
             {selectedDateFilter === 'CUSTOM' && (
               <input
                 type="date"

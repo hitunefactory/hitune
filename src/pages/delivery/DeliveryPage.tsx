@@ -20,6 +20,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { formatBengaliDate, formatBengaliNumber, formatCurrency } from '../../lib/utils'
 import { EditOrderModal } from '../../components/orders/EditOrderModal'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 export const DeliveryPage: React.FC = () => {
   const { user, hasRole } = useAuth()
@@ -346,17 +347,19 @@ export const DeliveryPage: React.FC = () => {
             <form onSubmit={handleConfirmDelivery} className="space-y-3.5">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">ডেলিভারি মাধ্যম</label>
-                <select
+                <CustomSelect
                   value={deliveryMethod}
-                  onChange={(e) => setDeliveryMethod(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                >
-                  <option value="WHATSAPP">হোয়াটসঅ্যাপ (WhatsApp Audio/Video)</option>
-                  <option value="PENDRIVE">পেনড্রাইভ / এসডি কার্ড হস্তান্তর</option>
-                  <option value="ONLINE">গুগল ড্রাইভ লিংক (Google Drive Link)</option>
-                  <option value="EMAIL">ইমেইল (Email)</option>
-                  <option value="OTHER">অন্যান্য</option>
-                </select>
+                  onChange={(val) => setDeliveryMethod(val as any)}
+                  title="ডেলিভারি মাধ্যম নির্বাচন করুন"
+                  searchable={false}
+                  options={[
+                    { value: 'WHATSAPP', label: 'হোয়াটসঅ্যাপ (WhatsApp Audio/Video)' },
+                    { value: 'PENDRIVE', label: 'পেনড্রাইভ / এসডি কার্ড হস্তান্তর' },
+                    { value: 'ONLINE', label: 'গুগল ড্রাইভ লিংক (Google Drive Link)' },
+                    { value: 'EMAIL', label: 'ইমেইল (Email)' },
+                    { value: 'OTHER', label: 'অন্যান্য' },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
