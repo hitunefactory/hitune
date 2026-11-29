@@ -382,18 +382,22 @@ export const OrderDetailPage: React.FC = () => {
           )}
 
           {/* Workflow Action Buttons */}
-          {order.overall_status === 'AUDIO_PENDING' && isAudioWorker && (
+          {order.overall_status === 'AUDIO_PENDING' &&
+            isAudioWorker &&
+            (!order.assigned_audio_staff_id || order.assigned_audio_staff_id === user?.id || currentRole === 'SUPER_ADMIN') && (
             <button
               onClick={handleStartAudio}
               disabled={actionBusy}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-semibold rounded-xl shadow-md transition cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>অডিও কাজ শুরু করুন</span>
+              <span>{!order.assigned_audio_staff_id && currentRole === 'AUDIO_DESIGNER' ? 'অডিও দায়িত্ব নিন ও শুরু করুন' : 'অডিও কাজ শুরু করুন'}</span>
             </button>
           )}
 
-          {['AUDIO_IN_PROGRESS', 'AUDIO_REVISION', 'AUDIO_QC'].includes(order.overall_status) && isAudioWorker && (
+          {['AUDIO_IN_PROGRESS', 'AUDIO_REVISION', 'AUDIO_QC'].includes(order.overall_status) &&
+            isAudioWorker &&
+            (!order.assigned_audio_staff_id || order.assigned_audio_staff_id === user?.id || currentRole === 'SUPER_ADMIN') && (
             <button
               onClick={handleCompleteAudio}
               disabled={actionBusy}
@@ -404,18 +408,22 @@ export const OrderDetailPage: React.FC = () => {
             </button>
           )}
 
-          {order.overall_status === 'VIDEO_PENDING' && isVideoWorker && (
+          {order.overall_status === 'VIDEO_PENDING' &&
+            isVideoWorker &&
+            (!order.assigned_video_staff_id || order.assigned_video_staff_id === user?.id || currentRole === 'SUPER_ADMIN') && (
             <button
               onClick={handleStartVideo}
               disabled={actionBusy}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-60 text-white text-xs font-semibold rounded-xl shadow-md transition cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>ভিডিও কাজ শুরু করুন</span>
+              <span>{!order.assigned_video_staff_id && currentRole === 'VIDEO_EDITOR' ? 'ভিডিও দায়িত্ব নিন ও শুরু করুন' : 'ভিডিও কাজ শুরু করুন'}</span>
             </button>
           )}
 
-          {['VIDEO_IN_PROGRESS', 'VIDEO_REVISION', 'VIDEO_QC'].includes(order.overall_status) && isVideoWorker && (
+          {['VIDEO_IN_PROGRESS', 'VIDEO_REVISION', 'VIDEO_QC'].includes(order.overall_status) &&
+            isVideoWorker &&
+            (!order.assigned_video_staff_id || order.assigned_video_staff_id === user?.id || currentRole === 'SUPER_ADMIN') && (
             <button
               onClick={handleCompleteVideo}
               disabled={actionBusy}
@@ -525,12 +533,16 @@ export const OrderDetailPage: React.FC = () => {
           </span>
           <div className="text-xs text-slate-300 flex items-center gap-1.5">
             <Headphones className="h-3.5 w-3.5 text-blue-400" />
-            <span>অডিও: {order.assigned_audio_staff?.bengali_name || 'অ্যাসাইন হয়নি'}</span>
+            <span>
+              অডিও: {order.assigned_audio_staff?.bengali_name || order.assigned_audio_staff?.full_name || 'অ্যাসাইন হয়নি'}
+            </span>
           </div>
           {order.video_required && (
             <div className="text-xs text-slate-300 flex items-center gap-1.5">
               <Video className="h-3.5 w-3.5 text-cyan-400" />
-              <span>ভিডিও: {order.assigned_video_staff?.bengali_name || 'অ্যাসাইন হয়নি'}</span>
+              <span>
+                ভিডিও: {order.assigned_video_staff?.bengali_name || order.assigned_video_staff?.full_name || 'অ্যাসাইন হয়নি'}
+              </span>
             </div>
           )}
         </div>

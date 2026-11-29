@@ -48,7 +48,7 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !clientName.trim() || !clientPhone.trim()) {
+    if (!title.trim() || !clientName.trim() || (order.video_required && !clientPhone.trim())) {
       setError('অনুগ্রহ করে প্রয়োজনীয় সব তথ্য পূরণ করুন।')
       return
     }
@@ -66,8 +66,8 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({
         total_amount: Number(totalAmount) || 0,
         paid_amount: Number(paidAmount) || 0,
         due_amount: dueAmount,
-        assigned_audio_staff_id: assignedAudioId || undefined,
-        assigned_video_staff_id: assignedVideoId || undefined,
+        assigned_audio_staff_id: assignedAudioId || null,
+        assigned_video_staff_id: assignedVideoId || null,
         description: description.trim(),
         internal_instructions: internalInstructions.trim(),
       })
@@ -155,13 +155,13 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-300">
-                ক্লায়েন্টের মোবাইল নম্বর <span className="text-rose-500">*</span>
+                ক্লায়েন্টের মোবাইল নম্বর {order.video_required ? <span className="text-rose-500">*</span> : <span className="text-slate-400 text-[10px]">(অপশনাল)</span>}
               </label>
               <input
                 type="tel"
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
-                required
+                required={order.video_required}
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>

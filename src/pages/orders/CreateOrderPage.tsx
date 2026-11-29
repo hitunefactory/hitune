@@ -148,12 +148,8 @@ export const CreateOrderPage: React.FC = () => {
         setCategories(cats)
         setStaffList(staff)
         setSongTitles(songs)
-
-        // Set default assignees
-        const audioStaff = staff.find((s) => s.role === 'AUDIO_DESIGNER' || s.roles?.includes('AUDIO_DESIGNER'))
-        const videoStaff = staff.find((s) => s.role === 'VIDEO_EDITOR' || s.roles?.includes('VIDEO_EDITOR'))
-        if (audioStaff) setAssignedAudioId(audioStaff.id)
-        if (videoStaff) setAssignedVideoId(videoStaff.id)
+        // Leave assignedAudioId / assignedVideoId empty by default so orders enter the shared pool
+        // unless the creator explicitly selects a staff member in Step 4.
       } catch (err) {
         console.error('Failed to load metadata:', err)
       } finally {
@@ -326,8 +322,8 @@ export const CreateOrderPage: React.FC = () => {
         video_required: isVideoRequired,
         total_amount: numTotal,
         advance_amount: numAdvance,
-        assigned_audio_staff_id: isAudioRequired ? assignedAudioId : null,
-        assigned_video_staff_id: isVideoRequired ? assignedVideoId : null,
+        assigned_audio_staff_id: isAudioRequired ? (assignedAudioId || null) : null,
+        assigned_video_staff_id: isVideoRequired ? (assignedVideoId || null) : null,
         description: campaignSlogan || institutionDetails || mahfilSpecial || customDetails || '',
         internal_instructions: whatsappPhone.trim()
           ? `WhatsApp: ${whatsappPhone.trim()} | ফরম্যাট: ${workFormat === 'AUDIO_VIDEO' ? 'অডিও ও ভিডিও' : 'শুধু অডিও'}`
@@ -1088,6 +1084,65 @@ export const CreateOrderPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Optional Staff Assignment */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300 block">
+                  অডিও ডিজাইনার <span className="text-slate-400 text-[11px] font-normal">(ঐচ্ছিক)</span>
+                </label>
+                <CustomSelect
+                  value={assignedAudioId}
+                  onChange={setAssignedAudioId}
+                  title="অডিও ডিজাইনার নির্বাচন করুন"
+                  placeholder="সবাই (অনির্ধারিত)"
+                  searchable={false}
+                  options={[
+                    { value: '', label: 'সবাই (অনির্ধারিত — যে আগে নেবেন)' },
+                    ...staffList
+                      .filter(
+                        (s) =>
+                          s.is_active !== false &&
+                          (s.role === 'AUDIO_DESIGNER' || s.roles?.includes('AUDIO_DESIGNER'))
+                      )
+                      .map((s) => ({
+                        value: s.id,
+                        label: s.bengali_name || s.full_name,
+                        description: s.email,
+                      })),
+                  ]}
+                />
+              </div>
+
+              {isVideoRequired && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-300 block">
+                    ভিডিও এডিটর <span className="text-slate-400 text-[11px] font-normal">(ঐচ্ছিক)</span>
+                  </label>
+                  <CustomSelect
+                    value={assignedVideoId}
+                    onChange={setAssignedVideoId}
+                    title="ভিডিও এডিটর নির্বাচন করুন"
+                    placeholder="সবাই (অনির্ধারিত)"
+                    searchable={false}
+                    options={[
+                      { value: '', label: 'সবাই (অনির্ধারিত — যে আগে নেবেন)' },
+                      ...staffList
+                        .filter(
+                          (s) =>
+                            s.is_active !== false &&
+                            (s.role === 'VIDEO_EDITOR' || s.roles?.includes('VIDEO_EDITOR'))
+                        )
+                        .map((s) => ({
+                          value: s.id,
+                          label: s.bengali_name || s.full_name,
+                          description: s.email,
+                        })),
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
 
             {/* Clean Symmetric Summary Card */}
             <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800/80 space-y-3">

@@ -804,7 +804,12 @@ class DataService {
   }
 
   async claimAudioOrder(orderId: string, staffId: string): Promise<Order> {
-    const idx = this.orders.findIndex((o) => o.id === orderId)
+    await this.ensureFreshStaff()
+    let idx = this.orders.findIndex((o) => o.id === orderId)
+    if (idx === -1) {
+      await this.getOrders()
+      idx = this.orders.findIndex((o) => o.id === orderId)
+    }
     if (idx === -1) throw new Error('Order not found')
 
     const staffMember = this.staff.find((s) => s.id === staffId)
@@ -837,13 +842,25 @@ class DataService {
       }
     }
 
-    await this.addComment(orderId, staffId, `[অডিও দায়িত্ব গ্রহণ]: ${staffMember?.bengali_name || 'অডিও ডিজাইনার'} কাজের দায়িত্ব নিয়েছেন এবং কাজ শুরু করেছেন।`)
+    await this.addComment(orderId, staffId, `[অডিও দায়িত্ব গ্রহণ]: ${staffMember?.bengali_name || staffMember?.full_name || 'অডিও ডিজাইনার'} কাজের দায়িত্ব নিয়েছেন এবং কাজ শুরু করেছেন।`)
     await this.markOrderNotificationsAsRead(orderId, this.orders[idx].order_number, '/audio')
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
+
     return this.orders[idx]
   }
 
   async claimVideoOrder(orderId: string, staffId: string): Promise<Order> {
-    const idx = this.orders.findIndex((o) => o.id === orderId)
+    await this.ensureFreshStaff()
+    let idx = this.orders.findIndex((o) => o.id === orderId)
+    if (idx === -1) {
+      await this.getOrders()
+      idx = this.orders.findIndex((o) => o.id === orderId)
+    }
     if (idx === -1) throw new Error('Order not found')
 
     const staffMember = this.staff.find((s) => s.id === staffId)
@@ -876,8 +893,15 @@ class DataService {
       }
     }
 
-    await this.addComment(orderId, staffId, `[ভিডিও দায়িত্ব গ্রহণ]: ${staffMember?.bengali_name || 'ভিডিও এডিটর'} ভিডিও কাজের দায়িত্ব নিয়েছেন।`)
+    await this.addComment(orderId, staffId, `[ভিডিও দায়িত্ব গ্রহণ]: ${staffMember?.bengali_name || staffMember?.full_name || 'ভিডিও এডিটর'} ভিডিও কাজের দায়িত্ব নিয়েছেন।`)
     await this.markOrderNotificationsAsRead(orderId, this.orders[idx].order_number, '/video')
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
+
     return this.orders[idx]
   }
 
@@ -952,6 +976,10 @@ class DataService {
       window.dispatchEvent(new CustomEvent('hitune:data-synced'))
     } catch {}
 
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
+
     return this.orders[idx]
   }
 
@@ -965,9 +993,26 @@ class DataService {
     const updatedDue = Math.max(0, updatedTotal - Number(existing.discount_amount || 0) - updatedPaid)
     const updatedPaymentStatus = updatedPaid <= 0 ? 'UNPAID' : updatedDue <= 0 ? 'PAID' : 'PARTIAL'
 
+    const nextAudioStaffId =
+      updates.assigned_audio_staff_id !== undefined
+        ? updates.assigned_audio_staff_id || null
+        : existing.assigned_audio_staff_id
+    const nextVideoStaffId =
+      updates.assigned_video_staff_id !== undefined
+        ? updates.assigned_video_staff_id || null
+        : existing.assigned_video_staff_id
+
     this.orders[idx] = {
       ...existing,
       ...updates,
+      assigned_audio_staff_id: nextAudioStaffId,
+      assigned_video_staff_id: nextVideoStaffId,
+      assigned_audio_staff: nextAudioStaffId
+        ? this.staff.find((s) => s.id === nextAudioStaffId) || null
+        : null,
+      assigned_video_staff: nextVideoStaffId
+        ? this.staff.find((s) => s.id === nextVideoStaffId) || null
+        : null,
       total_amount: updatedTotal,
       paid_amount: updatedPaid,
       due_amount: updatedDue,
@@ -1037,6 +1082,10 @@ class DataService {
         updates.assigned_video_staff_id
       )
     }
+
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
 
     return this.orders[idx]
   }

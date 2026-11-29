@@ -88,7 +88,12 @@ export const AudioDeptPage: React.FC = () => {
   const handleStartWork = async (orderId: string) => {
     setActionLoadingId(orderId)
     try {
-      await dataService.updateOrderStatus(orderId, 'AUDIO_IN_PROGRESS', 'অডিও ডিজাইনার কাজ শুরু করেছেন।')
+      const targetOrd = orders.find((o) => o.id === orderId)
+      if (!targetOrd?.assigned_audio_staff_id && currentRole === 'AUDIO_DESIGNER' && user) {
+        await dataService.claimAudioOrder(orderId, user.id)
+      } else {
+        await dataService.updateOrderStatus(orderId, 'AUDIO_IN_PROGRESS', 'অডিও ডিজাইনার কাজ শুরু করেছেন।')
+      }
       await loadAudioOrders()
     } catch (err) {
       console.error('Start work failed:', err)
@@ -265,6 +270,14 @@ export const AudioDeptPage: React.FC = () => {
             const isTarget = targetOrderId === ord.id || targetOrderId === ord.order_number
             const isPending = ord.overall_status === 'AUDIO_PENDING' || ord.overall_status === 'NEW'
             const { primaryName, songTitle } = getOrderDisplayNames(ord)
+            const assignedAudioName =
+              ord.assigned_audio_staff?.bengali_name || ord.assigned_audio_staff?.full_name || null
+            const isOwnedByOther = Boolean(
+              ord.assigned_audio_staff_id &&
+                user?.id &&
+                ord.assigned_audio_staff_id !== user.id &&
+                currentRole === 'AUDIO_DESIGNER'
+            )
 
             return (
               <div
@@ -294,9 +307,15 @@ export const AudioDeptPage: React.FC = () => {
                     {ord.category?.name_bn || 'কাস্টম অর্ডার'}
                   </div>
 
-                  {/* Client Phone */}
-                  {ord.client_phone && (
-                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] space-y-1">
+                  {/* Assigned Staff & Client Phone */}
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] space-y-1">
+                    <div className="flex items-center justify-between text-slate-300">
+                      <span className="text-slate-400">অডিও দায়িত্বে:</span>
+                      <span className={assignedAudioName ? 'font-semibold text-blue-300' : 'text-amber-400'}>
+                        {assignedAudioName || 'অনির্ধারিত'}
+                      </span>
+                    </div>
+                    {ord.client_phone && (
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-400">WhatsApp / ফোন:</span>
                         <a
@@ -309,8 +328,8 @@ export const AudioDeptPage: React.FC = () => {
                           <span>{ord.client_phone}</span>
                         </a>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
                   {ord.overall_status === 'AUDIO_REVISION' && (
                     <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs space-y-1">
@@ -343,8 +362,8 @@ export const AudioDeptPage: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Start Work button if pending and assigned */}
-                      {isPending && ord.assigned_audio_staff_id && (
+                      {/* Start Work button if pending and assigned to current user (or Super Admin) */}
+                      {isPending && ord.assigned_audio_staff_id && !isOwnedByOther && (
                         <button
                           onClick={() => handleStartWork(ord.id)}
                           disabled={actionLoadingId === ord.id}
@@ -355,8 +374,8 @@ export const AudioDeptPage: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Complete Button if in progress or revision */}
-                      {(ord.overall_status === 'AUDIO_IN_PROGRESS' || ord.overall_status === 'AUDIO_REVISION') && (
+                      {/* Complete Button if in progress or revision and owned by current user (or Super Admin) */}
+                      {(ord.overall_status === 'AUDIO_IN_PROGRESS' || ord.overall_status === 'AUDIO_REVISION') && !isOwnedByOther && (
                         <button
                           onClick={() => setConfirmOrder(ord)}
                           className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-lg shadow-emerald-600/30 cursor-pointer"
@@ -365,6 +384,14 @@ export const AudioDeptPage: React.FC = () => {
                           <span>অডিও সম্পন্ন</span>
                         </button>
                       )}
+
+                      {isOwnedByOther &&
+                        (isPending || ord.overall_status === 'AUDIO_IN_PROGRESS' || ord.overall_status === 'AUDIO_REVISION') && (
+                          <span className="flex-1 py-2 px-2 bg-slate-950/70 border border-slate-800 text-slate-300 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 truncate">
+                            <UserCheck className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                            <span className="truncate">দায়িত্বে: {assignedAudioName}</span>
+                          </span>
+                        )}
                     </>
                   )}
 

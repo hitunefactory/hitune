@@ -86,7 +86,12 @@ export const VideoDeptPage: React.FC = () => {
   const handleStartWork = async (orderId: string) => {
     setActionLoadingId(orderId)
     try {
-      await dataService.updateOrderStatus(orderId, 'VIDEO_IN_PROGRESS', 'ভিডিও এডিটর কাজ শুরু করেছেন।')
+      const targetOrd = orders.find((o) => o.id === orderId)
+      if (!targetOrd?.assigned_video_staff_id && currentRole === 'VIDEO_EDITOR' && user) {
+        await dataService.claimVideoOrder(orderId, user.id)
+      } else {
+        await dataService.updateOrderStatus(orderId, 'VIDEO_IN_PROGRESS', 'ভিডিও এডিটর কাজ শুরু করেছেন।')
+      }
       await loadVideoOrders()
     } catch (err) {
       console.error('Start work failed:', err)
@@ -269,6 +274,14 @@ export const VideoDeptPage: React.FC = () => {
           filteredOrders.map((ord) => {
             const isTarget = targetOrderId === ord.id || targetOrderId === ord.order_number
             const { primaryName, songTitle } = getOrderDisplayNames(ord)
+            const assignedVideoName =
+              ord.assigned_video_staff?.bengali_name || ord.assigned_video_staff?.full_name || null
+            const isOwnedByOther = Boolean(
+              ord.assigned_video_staff_id &&
+                user?.id &&
+                ord.assigned_video_staff_id !== user.id &&
+                currentRole === 'VIDEO_EDITOR'
+            )
             const isWaitingForAudio = [
               'AUDIO_PENDING',
               'AUDIO_IN_PROGRESS',
@@ -306,9 +319,15 @@ export const VideoDeptPage: React.FC = () => {
                     {ord.category?.name_bn || 'কাস্টম ভিডিও'}
                   </div>
 
-                  {/* Client Phone */}
-                  {ord.client_phone && (
-                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] space-y-1">
+                  {/* Assigned Staff & Client Phone */}
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] space-y-1">
+                    <div className="flex items-center justify-between text-slate-300">
+                      <span className="text-slate-400">ভিডিও দায়িত্বে:</span>
+                      <span className={assignedVideoName ? 'font-semibold text-cyan-300' : 'text-amber-400'}>
+                        {assignedVideoName || 'অনির্ধারিত'}
+                      </span>
+                    </div>
+                    {ord.client_phone && (
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-400">WhatsApp / ফোন:</span>
                         <a
@@ -321,8 +340,8 @@ export const VideoDeptPage: React.FC = () => {
                           <span>{ord.client_phone}</span>
                         </a>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
                   {isWaitingForAudio ? (
                     <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
@@ -347,7 +366,7 @@ export const VideoDeptPage: React.FC = () => {
                 <div className="pt-2 border-t border-slate-800/80 flex items-center gap-2 flex-wrap">
                   {canAction && (
                     <>
-                      {/* Claim Button if not assigned or not assigned to me */}
+                      {/* Claim Button if not assigned */}
                       {!ord.assigned_video_staff_id && !isWaitingForAudio && (
                         <button
                           onClick={() => handleClaimOrder(ord.id)}
@@ -359,8 +378,8 @@ export const VideoDeptPage: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Start Work button if pending and assigned */}
-                      {ord.overall_status === 'VIDEO_PENDING' && !isWaitingForAudio && ord.assigned_video_staff_id && (
+                      {/* Start Work button if pending and assigned to current user (or Super Admin) */}
+                      {ord.overall_status === 'VIDEO_PENDING' && !isWaitingForAudio && ord.assigned_video_staff_id && !isOwnedByOther && (
                         <button
                           onClick={() => handleStartWork(ord.id)}
                           disabled={actionLoadingId === ord.id}
@@ -372,7 +391,7 @@ export const VideoDeptPage: React.FC = () => {
                       )}
 
                       {/* Complete Button if in progress or revision */}
-                      {(ord.overall_status === 'VIDEO_IN_PROGRESS' || ord.overall_status === 'VIDEO_REVISION') && (
+                      {(ord.overall_status === 'VIDEO_IN_PROGRESS' || ord.overall_status === 'VIDEO_REVISION') && !isOwnedByOther && (
                         <button
                           onClick={() => setConfirmOrder(ord)}
                           className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-lg shadow-emerald-600/30 cursor-pointer"
@@ -381,6 +400,15 @@ export const VideoDeptPage: React.FC = () => {
                           <span>ভিডিও সম্পন্ন</span>
                         </button>
                       )}
+
+                      {isOwnedByOther &&
+                        !isWaitingForAudio &&
+                        ['VIDEO_PENDING', 'VIDEO_IN_PROGRESS', 'VIDEO_REVISION'].includes(ord.overall_status) && (
+                          <span className="flex-1 py-2 px-2 bg-slate-950/70 border border-slate-800 text-slate-300 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 truncate">
+                            <UserCheck className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                            <span className="truncate">দায়িত্বে: {assignedVideoName}</span>
+                          </span>
+                        )}
                     </>
                   )}
 

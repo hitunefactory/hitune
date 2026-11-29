@@ -281,7 +281,7 @@ export const DashboardPage: React.FC = () => {
           (o) =>
             audioPendingStatuses.includes(o.overall_status) &&
             o.audio_required &&
-            o.assigned_audio_staff_id === user.id
+            (o.assigned_audio_staff_id === user.id || (isAudioView && !o.assigned_audio_staff_id))
         )
         .map((o) => ({ ...o, _taskType: 'audio' as const, _priority: audioPriority[o.overall_status] ?? 3 }))
     : []
@@ -292,7 +292,7 @@ export const DashboardPage: React.FC = () => {
           (o) =>
             videoPendingStatuses.includes(o.overall_status) &&
             o.video_required &&
-            o.assigned_video_staff_id === user.id
+            (o.assigned_video_staff_id === user.id || (isVideoView && !o.assigned_video_staff_id))
         )
         .map((o) => ({ ...o, _taskType: 'video' as const, _priority: videoPriority[o.overall_status] ?? 3 }))
     : []
@@ -417,7 +417,17 @@ export const DashboardPage: React.FC = () => {
           {hiddenPendingCount > 0 && (
             <button
               type="button"
-              onClick={() => navigate(hasRole(['AUDIO_DESIGNER']) ? '/audio?scope=MINE' : '/video?scope=MINE')}
+              onClick={() =>
+                navigate(
+                  isAudioView
+                    ? '/audio?status=AUDIO_PENDING'
+                    : isVideoView
+                    ? '/video?status=VIDEO_PENDING'
+                    : audioTasks.length > 0
+                    ? '/audio?status=AUDIO_PENDING'
+                    : '/video?status=VIDEO_PENDING'
+                )
+              }
               className="w-full px-4 py-2.5 text-xs text-amber-400 hover:text-amber-300 font-semibold text-center border-t border-amber-500/20 hover:bg-amber-500/5 transition"
             >
               আরো {hiddenPendingCount} টি কাজ আছে — সব দেখুন →
