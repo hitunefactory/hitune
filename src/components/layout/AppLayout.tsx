@@ -128,7 +128,6 @@ export const AppLayout: React.FC = () => {
         setCollapsed={setCollapsed}
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
-        onOpenAddAccount={() => setShowAddAccountModal(true)}
       />
 
       {/* Main Content Area */}

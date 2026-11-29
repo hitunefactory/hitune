@@ -14,19 +14,22 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   Music2,
   Sparkles,
   X,
   LogOut,
-  ArrowLeftRight,
+  User,
+  Power,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { ROLE_LABELS_BN } from '../../lib/constants'
-import { cn, formatBengaliNumber } from '../../lib/utils'
+import { cn } from '../../lib/utils'
 import { UserAvatar } from '../ui/UserAvatar'
 import { UserRole } from '../../types/database'
 import { InstallAppButton } from '../pwa/InstallAppButton'
-import { AccountSwitcherList } from '../auth/AccountSwitcherList'
+import { ProfileModal } from '../profile/ProfileModal'
 import { useAccountActions } from '../../hooks/useAccountActions'
 
 interface SidebarProps {
@@ -34,7 +37,6 @@ interface SidebarProps {
   setCollapsed: (collapsed: boolean) => void
   mobileOpen: boolean
   setMobileOpen: (open: boolean) => void
-  onOpenAddAccount?: () => void
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -42,12 +44,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setCollapsed,
   mobileOpen,
   setMobileOpen,
-  onOpenAddAccount,
 }) => {
   const { user, currentRole, availableRoles, savedAccounts, switchRole, hasRole } = useAuth()
-  const { handleLogoutCurrent } = useAccountActions()
+  const { handleLogoutCurrent, handleLogoutAll } = useAccountActions()
   const [showRoleSelect, setShowRoleSelect] = useState(false)
-  const [showAccountSwitch, setShowAccountSwitch] = useState(false)
+  const [showProfileMenu, setShowProfileMenu] = useState(false)
+  const [showProfileModal, setShowProfileModal] = useState(false)
 
   const navItems = [
     {
@@ -261,78 +263,121 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
         </nav>
 
-        {/* Bottom Studio Location, Account Switcher & Staff Avatar */}
+        {/* Bottom Studio Profile Menu, Actions & Staff Avatar */}
         <div className="p-3 border-t border-slate-800 bg-[#070b14]/70 space-y-2.5">
-          {!collapsed && showAccountSwitch && (
-            <AccountSwitcherList
-              variant="compact"
-              onCloseMenu={() => {
-                setShowAccountSwitch(false)
-                setMobileOpen(false)
-              }}
-              onOpenAddAccount={() => {
-                setShowAccountSwitch(false)
-                setMobileOpen(false)
-                onOpenAddAccount?.()
-              }}
-            />
+          {!collapsed && showProfileMenu && (
+            <div className="bg-[#0f172a] border border-slate-800 rounded-2xl shadow-xl p-2 space-y-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150">
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/80">
+                <div className="text-xs font-bold text-white truncate">
+                  {user?.bengali_name || user?.full_name}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">{user?.email}</div>
+                <div className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                  {ROLE_LABELS_BN[currentRole]?.title}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileMenu(false)
+                    setMobileOpen(false)
+                    setShowProfileModal(true)
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 transition text-left cursor-pointer"
+                >
+                  <User className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                  <span>আমার প্রোফাইল ও ছবি পরিবর্তন</span>
+                </button>
+
+                {savedAccounts.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleLogoutCurrent(() => {
+                          setShowProfileMenu(false)
+                          setMobileOpen(false)
+                        })
+                      }
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-amber-400 hover:bg-amber-500/10 transition text-left cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">এই অ্যাকাউন্ট থেকে লগআউট</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleLogoutAll(() => {
+                          setShowProfileMenu(false)
+                          setMobileOpen(false)
+                        })
+                      }
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition text-left cursor-pointer"
+                    >
+                      <Power className="h-3.5 w-3.5 shrink-0" />
+                      <span>সব অ্যাকাউন্ট থেকে লগআউট</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleLogoutAll(() => {
+                        setShowProfileMenu(false)
+                        setMobileOpen(false)
+                      })
+                    }
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition text-left cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <span>লগআউট</span>
+                  </button>
+                )}
+              </div>
+            </div>
           )}
+
           {!collapsed && (
             <InstallAppButton variant="sidebar" onAction={() => setMobileOpen(false)} />
           )}
           {!collapsed ? (
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAccountSwitch(!showAccountSwitch)}
-                className="flex-1 flex items-center gap-2.5 overflow-hidden text-left p-1 -ml-1 rounded-xl hover:bg-slate-800/70 transition cursor-pointer"
-                title="অ্যাকাউন্ট পরিবর্তন বা নতুন আইডি যোগ করুন"
-              >
-                <div className="relative shrink-0">
-                  <UserAvatar
-                    src={user?.avatar_url}
-                    name={user?.bengali_name || user?.full_name}
-                    size="md"
-                  />
-                  {savedAccounts.length > 1 && (
-                    <span className="absolute -bottom-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-blue-600 text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-[#070b14]">
-                      {formatBengaliNumber(savedAccounts.length)}
-                    </span>
-                  )}
-                </div>
+            <button
+              type="button"
+              onClick={() => setShowProfileMenu(!showProfileMenu)}
+              className="w-full flex items-center justify-between gap-2 p-1.5 -mx-1 rounded-xl hover:bg-slate-800/70 transition text-left cursor-pointer"
+              title="প্রোফাইল ও লগআউট অপশন"
+            >
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                <UserAvatar
+                  src={user?.avatar_url}
+                  name={user?.bengali_name || user?.full_name}
+                  size="md"
+                />
                 <div className="flex flex-col truncate">
                   <span className="text-xs font-semibold text-white truncate">
                     {user?.bengali_name || user?.full_name}
                   </span>
-                  <span className="text-[10px] text-blue-400/90 flex items-center gap-1 truncate">
-                    <ArrowLeftRight className="h-2.5 w-2.5 shrink-0" />
-                    <span>
-                      {savedAccounts.length > 1
-                        ? `${formatBengaliNumber(savedAccounts.length)}টি অ্যাকাউন্ট (সুইচ)`
-                        : 'অ্যাকাউন্ট পরিবর্তন / যোগ'}
-                    </span>
+                  <span className="text-[10px] text-slate-400 truncate">
+                    প্রোফাইল ও লগআউট অপশন
                   </span>
                 </div>
-              </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => handleLogoutCurrent(() => setMobileOpen(false))}
-                className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
-                title={savedAccounts.length > 1 ? 'এই অ্যাকাউন্ট থেকে লগআউট' : 'লগআউট করুন'}
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            </div>
+              <span className="p-1 rounded-lg text-slate-400 shrink-0">
+                {showProfileMenu ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              </span>
+            </button>
           ) : (
             <button
               type="button"
               onClick={() => {
                 setCollapsed(false)
-                setShowAccountSwitch(true)
+                setShowProfileMenu(true)
               }}
               className="w-full flex justify-center cursor-pointer"
-              title="অ্যাকাউন্ট সুইচ করুন"
+              title="প্রোফাইল ও লগআউট অপশন"
             >
               <UserAvatar
                 src={user?.avatar_url}
@@ -343,6 +388,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
       </aside>
+
+      <ProfileModal
+        key={user?.id || 'sidebar-profile-modal'}
+        isOpen={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+      />
     </>
   )
 }
