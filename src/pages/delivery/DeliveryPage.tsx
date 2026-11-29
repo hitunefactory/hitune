@@ -25,6 +25,7 @@ import { CustomSelect } from '../../components/ui/CustomSelect'
 export const DeliveryPage: React.FC = () => {
   const { user, hasRole } = useAuth()
   const canManageOrders = hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER'])
+  const canDeliver = hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER', 'VIDEO_EDITOR'])
   const [searchParams] = useSearchParams()
   const targetOrderId = searchParams.get('orderId')
   const targetSection = searchParams.get('section')
@@ -207,6 +208,7 @@ export const DeliveryPage: React.FC = () => {
                   </div>
 
                   <div className="pt-2 border-t border-slate-800 flex items-center gap-2">
+                    {canDeliver && (
                     <button
                       onClick={() => {
                         setSelectedOrder(ord)
@@ -218,6 +220,7 @@ export const DeliveryPage: React.FC = () => {
                       <CheckCheck className="h-4 w-4" />
                       <span>ডেলিভারি সম্পন্ন করুন</span>
                     </button>
+                    )}
 
                     <Link
                       to={`/orders/${ord.id}`}

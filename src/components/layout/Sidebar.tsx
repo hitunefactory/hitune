@@ -93,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'ডেলিভারি ব্যবস্থাপনা',
       path: '/delivery',
       icon: Truck,
-      allowed: hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER']),
+      allowed: hasRole(['SUPER_ADMIN', 'ORDER_MANAGER', 'DELIVERY_MANAGER', 'VIDEO_EDITOR']),
     },
     {
       title: 'হিসাব ও পেমেন্ট',
