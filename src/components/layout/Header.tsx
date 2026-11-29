@@ -14,6 +14,7 @@ import {
   Trash2,
   RotateCcw,
   User,
+  Power,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { dataService } from '../../services/dataService'
@@ -27,14 +28,18 @@ import {
 import { UserAvatar } from '../ui/UserAvatar'
 import { ProfileModal } from '../profile/ProfileModal'
 import { InstallAppButton } from '../pwa/InstallAppButton'
+import { AccountSwitcherList } from '../auth/AccountSwitcherList'
+import { useAccountActions } from '../../hooks/useAccountActions'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
 
 interface HeaderProps {
   setMobileOpen: (open: boolean) => void
+  onOpenAddAccount?: () => void
 }
 
-export const Header: React.FC<HeaderProps> = ({ setMobileOpen }) => {
-  const { user, currentRole, availableRoles, switchRole, logout, hasRole } = useAuth()
+export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount }) => {
+  const { user, currentRole, availableRoles, savedAccounts, switchRole, hasRole } = useAuth()
+  const { handleLogoutCurrent, handleLogoutAll } = useAccountActions()
   const navigate = useNavigate()
 
   const [showMobileSearch, setShowMobileSearch] = useState(false)
@@ -453,7 +458,7 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen }) => {
           )}
         </div>
 
-        {/* User Profile Menu */}
+        {/* User Profile & Facebook-Style Multi-Account Menu */}
         <div className="relative">
           <button
             onClick={() => {
@@ -461,13 +466,28 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen }) => {
               setShowNotifMenu(false)
               setShowRoleMenu(false)
             }}
-            className="flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 transition"
+            className="flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
+            title="প্রোফাইল ও অ্যাকাউন্ট পরিবর্তন"
           >
-            <UserAvatar
-              src={user?.avatar_url}
-              name={user?.bengali_name || user?.full_name}
-              size="sm"
-            />
+            <div className="relative flex items-center">
+              <UserAvatar
+                src={user?.avatar_url}
+                name={user?.bengali_name || user?.full_name}
+                size="sm"
+              />
+              {savedAccounts.length > 1 && (() => {
+                const secondary = savedAccounts.find((a) => a.id !== user?.id)
+                if (!secondary) return null
+                return (
+                  <UserAvatar
+                    src={secondary.avatar_url}
+                    name={secondary.bengali_name || secondary.full_name}
+                    size="sm"
+                    className="-ml-2.5 h-4 w-4 text-[8px] ring-2 ring-[#0b1120]"
+                  />
+                )
+              })()}
+            </div>
             <span className="hidden sm:inline text-xs font-semibold text-white max-w-[120px] truncate">
               {user?.bengali_name || user?.full_name || 'স্টাফ'}
             </span>
@@ -475,38 +495,54 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen }) => {
           </button>
 
           {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-[#0f172a] border border-slate-800 rounded-2xl shadow-2xl p-2 z-50">
-              <div className="p-3 border-b border-slate-800/80">
-                <div className="text-sm font-bold text-white">{user?.bengali_name || user?.full_name}</div>
-                <div className="text-xs text-slate-400 truncate">{user?.email}</div>
-                <div className="mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                  {ROLE_LABELS_BN[currentRole]?.title}
-                </div>
-              </div>
+            <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] max-w-[320px] sm:w-80 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-[#0f172a] border border-slate-800 rounded-2xl shadow-2xl p-2.5 z-50 space-y-2">
+              <AccountSwitcherList
+                variant="dropdown"
+                onCloseMenu={() => setShowUserMenu(false)}
+                onOpenAddAccount={() => {
+                  setShowUserMenu(false)
+                  onOpenAddAccount?.()
+                }}
+              />
 
-              <div className="pt-2 space-y-1">
+              <div className="space-y-1">
                 <button
                   onClick={() => {
                     setShowUserMenu(false)
                     setShowProfileModal(true)
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 transition text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 transition text-left cursor-pointer"
                 >
-                  <User className="h-3.5 w-3.5 text-blue-400" />
+                  <User className="h-3.5 w-3.5 text-blue-400 shrink-0" />
                   <span>আমার প্রোফাইল ও ছবি পরিবর্তন</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    logout()
-                    setShowUserMenu(false)
-                    navigate('/login')
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>লগআউট</span>
-                </button>
+                {savedAccounts.length > 1 ? (
+                  <>
+                    <button
+                      onClick={() => handleLogoutCurrent(() => setShowUserMenu(false))}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-amber-400 hover:bg-amber-500/10 transition text-left cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">এই অ্যাকাউন্ট থেকে লগআউট</span>
+                    </button>
+                    <button
+                      onClick={() => handleLogoutAll(() => setShowUserMenu(false))}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition text-left cursor-pointer"
+                    >
+                      <Power className="h-3.5 w-3.5 shrink-0" />
+                      <span>সব অ্যাকাউন্ট থেকে লগআউট</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => handleLogoutAll(() => setShowUserMenu(false))}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition text-left cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <span>লগআউট</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -514,6 +550,7 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen }) => {
       </div>
 
       <ProfileModal
+        key={user?.id || 'profile-modal'}
         isOpen={showProfileModal}
         onClose={() => setShowProfileModal(false)}
       />

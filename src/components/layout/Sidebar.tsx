@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
   FolderKanban,
@@ -18,20 +18,23 @@ import {
   Sparkles,
   X,
   LogOut,
-  Layers,
+  ArrowLeftRight,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { ROLE_LABELS_BN } from '../../lib/constants'
-import { cn } from '../../lib/utils'
+import { cn, formatBengaliNumber } from '../../lib/utils'
 import { UserAvatar } from '../ui/UserAvatar'
 import { UserRole } from '../../types/database'
 import { InstallAppButton } from '../pwa/InstallAppButton'
+import { AccountSwitcherList } from '../auth/AccountSwitcherList'
+import { useAccountActions } from '../../hooks/useAccountActions'
 
 interface SidebarProps {
   collapsed: boolean
   setCollapsed: (collapsed: boolean) => void
   mobileOpen: boolean
   setMobileOpen: (open: boolean) => void
+  onOpenAddAccount?: () => void
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -39,10 +42,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setCollapsed,
   mobileOpen,
   setMobileOpen,
+  onOpenAddAccount,
 }) => {
-  const { user, currentRole, availableRoles, switchRole, logout, hasRole } = useAuth()
-  const navigate = useNavigate()
+  const { user, currentRole, availableRoles, savedAccounts, switchRole, hasRole } = useAuth()
+  const { handleLogoutCurrent } = useAccountActions()
   const [showRoleSelect, setShowRoleSelect] = useState(false)
+  const [showAccountSwitch, setShowAccountSwitch] = useState(false)
 
   const navItems = [
     {
@@ -256,50 +261,85 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
         </nav>
 
-        {/* Bottom Studio Location & Staff Avatar */}
+        {/* Bottom Studio Location, Account Switcher & Staff Avatar */}
         <div className="p-3 border-t border-slate-800 bg-[#070b14]/70 space-y-2.5">
+          {!collapsed && showAccountSwitch && (
+            <AccountSwitcherList
+              variant="compact"
+              onCloseMenu={() => {
+                setShowAccountSwitch(false)
+                setMobileOpen(false)
+              }}
+              onOpenAddAccount={() => {
+                setShowAccountSwitch(false)
+                setMobileOpen(false)
+                onOpenAddAccount?.()
+              }}
+            />
+          )}
           {!collapsed && (
             <InstallAppButton variant="sidebar" onAction={() => setMobileOpen(false)} />
           )}
           {!collapsed ? (
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <UserAvatar
-                  src={user?.avatar_url}
-                  name={user?.bengali_name || user?.full_name}
-                  size="md"
-                />
+              <button
+                type="button"
+                onClick={() => setShowAccountSwitch(!showAccountSwitch)}
+                className="flex-1 flex items-center gap-2.5 overflow-hidden text-left p-1 -ml-1 rounded-xl hover:bg-slate-800/70 transition cursor-pointer"
+                title="অ্যাকাউন্ট পরিবর্তন বা নতুন আইডি যোগ করুন"
+              >
+                <div className="relative shrink-0">
+                  <UserAvatar
+                    src={user?.avatar_url}
+                    name={user?.bengali_name || user?.full_name}
+                    size="md"
+                  />
+                  {savedAccounts.length > 1 && (
+                    <span className="absolute -bottom-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-blue-600 text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-[#070b14]">
+                      {formatBengaliNumber(savedAccounts.length)}
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-col truncate">
                   <span className="text-xs font-semibold text-white truncate">
                     {user?.bengali_name || user?.full_name}
                   </span>
-                  <span className="text-[10px] text-slate-400 truncate">
-                    জামালপুর সদর, বাংলাদেশ
+                  <span className="text-[10px] text-blue-400/90 flex items-center gap-1 truncate">
+                    <ArrowLeftRight className="h-2.5 w-2.5 shrink-0" />
+                    <span>
+                      {savedAccounts.length > 1
+                        ? `${formatBengaliNumber(savedAccounts.length)}টি অ্যাকাউন্ট (সুইচ)`
+                        : 'অ্যাকাউন্ট পরিবর্তন / যোগ'}
+                    </span>
                   </span>
                 </div>
-              </div>
+              </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  logout()
-                  setMobileOpen(false)
-                  navigate('/login')
-                }}
+                onClick={() => handleLogoutCurrent(() => setMobileOpen(false))}
                 className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
-                title="লগআউট করুন"
+                title={savedAccounts.length > 1 ? 'এই অ্যাকাউন্ট থেকে লগআউট' : 'লগআউট করুন'}
               >
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
           ) : (
-            <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                setCollapsed(false)
+                setShowAccountSwitch(true)
+              }}
+              className="w-full flex justify-center cursor-pointer"
+              title="অ্যাকাউন্ট সুইচ করুন"
+            >
               <UserAvatar
                 src={user?.avatar_url}
                 name={user?.bengali_name || user?.full_name}
                 size="sm"
               />
-            </div>
+            </button>
           )}
         </div>
       </aside>

@@ -1,17 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { CheckCircle2 } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { AddAccountModal } from '../auth/AddAccountModal'
+import { useAuth } from '../../contexts/AuthContext'
 import { cn } from '../../lib/utils'
 import { dataService } from '../../services/dataService'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
 import { armMobileBackGuardIfNeeded, configureMobileNavigation } from '../../lib/mobileBack'
 
 export const AppLayout: React.FC = () => {
+  const { user } = useAuth()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [showAddAccountModal, setShowAddAccountModal] = useState(false)
+  const [accountToast, setAccountToast] = useState<string | null>(null)
   const [showExitToast, setShowExitToast] = useState(false)
   const exitToastTimerRef = useRef<number | null>(null)
+  const accountToastTimerRef = useRef<number | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -91,6 +98,28 @@ export const AppLayout: React.FC = () => {
     }
   }, [])
 
+  useEffect(() => {
+    const handleAccountToast = (e: Event) => {
+      const msg = (e as CustomEvent<{ message?: string }>).detail?.message
+      if (!msg) return
+      setAccountToast(msg)
+      if (accountToastTimerRef.current) {
+        window.clearTimeout(accountToastTimerRef.current)
+      }
+      accountToastTimerRef.current = window.setTimeout(() => {
+        setAccountToast(null)
+      }, 3200)
+    }
+
+    window.addEventListener('hitune:account-toast', handleAccountToast)
+    return () => {
+      window.removeEventListener('hitune:account-toast', handleAccountToast)
+      if (accountToastTimerRef.current) {
+        window.clearTimeout(accountToastTimerRef.current)
+      }
+    }
+  }, [])
+
   return (
     <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans">
       {/* Sidebar */}
@@ -99,6 +128,7 @@ export const AppLayout: React.FC = () => {
         setCollapsed={setCollapsed}
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
+        onOpenAddAccount={() => setShowAddAccountModal(true)}
       />
 
       {/* Main Content Area */}
@@ -108,10 +138,15 @@ export const AppLayout: React.FC = () => {
           collapsed ? 'lg:pl-20' : 'lg:pl-64'
         )}
       >
-        <Header setMobileOpen={setMobileOpen} />
+        <Header
+          setMobileOpen={setMobileOpen}
+          onOpenAddAccount={() => setShowAddAccountModal(true)}
+        />
 
         <main className="flex-1 p-3 pb-8 sm:p-4 sm:pb-8 lg:p-6 max-w-7xl w-full mx-auto space-y-6 min-w-0">
-          <Outlet />
+          <React.Fragment key={user?.id || 'anon'}>
+            <Outlet />
+          </React.Fragment>
         </main>
 
         {/* Bengali Studio Footer (Desktop only — hidden on mobile for clean app feel) */}
@@ -126,6 +161,21 @@ export const AppLayout: React.FC = () => {
           </div>
         </footer>
       </div>
+
+      <AddAccountModal
+        isOpen={showAddAccountModal}
+        onClose={() => setShowAddAccountModal(false)}
+      />
+
+      {/* Account Switch Confirmation Toast */}
+      {accountToast && (
+        <div className="fixed bottom-6 right-4 left-4 sm:left-auto sm:right-6 z-[9998] flex justify-center sm:justify-end pointer-events-none">
+          <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-blue-500/40 text-white text-xs font-semibold shadow-2xl shadow-black/70 backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200 max-w-sm">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span className="truncate">{accountToast}</span>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Double-Back-to-Exit Native Toast */}
       {showExitToast && (

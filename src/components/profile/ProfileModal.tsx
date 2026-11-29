@@ -65,7 +65,7 @@ const compressImage = (file: File): Promise<string> => {
   })
 }
 
-export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) => {
+const ProfileModalBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { user, currentRole, updateUserProfile } = useAuth()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -78,9 +78,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
 
-  useBackOverlay(isOpen && Boolean(user), onClose)
+  useBackOverlay(Boolean(user), onClose)
 
-  if (!isOpen || !user) return null
+  if (!user) return null
 
   // Handle local photo upload with canvas compression
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -352,4 +352,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   }
 
   return modalContent
+}
+
+export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) => {
+  const { user } = useAuth()
+  if (!isOpen || !user) return null
+  return <ProfileModalBody key={user.id} onClose={onClose} />
 }
