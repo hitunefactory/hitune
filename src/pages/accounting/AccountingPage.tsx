@@ -4,12 +4,11 @@ import {
   Wallet,
   Plus,
   Receipt,
-  Building2,
 } from 'lucide-react'
 import { dataService } from '../../services/dataService'
-import { Payment, Expense, ExpenseCategory, Order, PaymentMethod } from '../../types/database'
+import { Payment, Order, PaymentMethod } from '../../types/database'
 import { useAuth } from '../../contexts/AuthContext'
-import { formatBengaliDate, formatBengaliNumber, formatCurrency, getLocalDateString } from '../../lib/utils'
+import { formatBengaliDate, formatBengaliNumber, formatCurrency } from '../../lib/utils'
 import { PAYMENT_METHOD_MAP_BN } from '../../lib/constants'
 import { useBackOverlay } from '../../hooks/useBackOverlay'
 import { CustomSelect } from '../../components/ui/CustomSelect'
@@ -17,24 +16,17 @@ import { CustomSelect } from '../../components/ui/CustomSelect'
 export const AccountingPage: React.FC = () => {
   const { user } = useAuth()
   const [payments, setPayments] = useState<Payment[]>([])
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([])
   const [orders, setOrders] = useState<Order[]>([])
-  const [loading, setLoading] = useState(true)
 
   // Active view tab
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
-  const [activeTab, setActiveTab] = useState<'income' | 'expenses' | 'summary'>(
-    tabParam === 'income' || tabParam === 'expenses' || tabParam === 'summary' ? tabParam : 'summary'
+  const [activeTab, setActiveTab] = useState<'income' | 'summary'>(
+    tabParam === 'income' ? 'income' : 'summary'
   )
 
   useEffect(() => {
-    setActiveTab(
-      tabParam === 'income' || tabParam === 'expenses' || tabParam === 'summary'
-        ? tabParam
-        : 'summary'
-    )
+    setActiveTab(tabParam === 'income' ? 'income' : 'summary')
   }, [tabParam])
 
   // Payment Modal
@@ -43,44 +35,20 @@ export const AccountingPage: React.FC = () => {
   const [payAmount, setPayAmount] = useState<number>(0)
   const [payMethod, setPayMethod] = useState<PaymentMethod>('CASH')
 
-  // Expense Modal
-  const [showExpenseModal, setShowExpenseModal] = useState(false)
-  const [expTitle, setExpTitle] = useState('')
-  const [expAmount, setExpAmount] = useState<number>(0)
-  const [expCatId, setExpCatId] = useState('')
-  const [expMethod, setExpMethod] = useState<PaymentMethod>('CASH')
-  const [expDate, setExpDate] = useState(() => getLocalDateString(new Date()))
-  const [expNotes, setExpNotes] = useState('')
-
-  // Custom Category Modal
-  const [showCatModal, setShowCatModal] = useState(false)
-  const [newCatName, setNewCatName] = useState('')
-  const [newCatBn, setNewCatBn] = useState('')
-
   useBackOverlay(showPaymentModal, () => setShowPaymentModal(false))
-  useBackOverlay(showExpenseModal, () => setShowExpenseModal(false))
-  useBackOverlay(showCatModal, () => setShowCatModal(false))
 
   const loadFinancialData = async () => {
-    setLoading(true)
     try {
-      const [payList, expList, expCats, ordList] = await Promise.all([
+      const [payList, ordList] = await Promise.all([
         dataService.getPayments(),
-        dataService.getExpenses(),
-        dataService.getExpenseCategories(),
         dataService.getOrders(),
       ])
       setPayments(payList)
-      setExpenses(expList)
-      setExpenseCategories(expCats)
       setOrders(ordList)
 
       if (ordList.length > 0) setSelectedOrderId(ordList[0].id)
-      if (expCats.length > 0) setExpCatId(expCats[0].id)
     } catch (err) {
       console.error('Failed to load financials:', err)
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -109,49 +77,9 @@ export const AccountingPage: React.FC = () => {
     }
   }
 
-  const handleCreateExpense = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!expTitle.trim() || expAmount <= 0) return
-
-    try {
-      await dataService.recordExpense({
-        category_id: expCatId,
-        title: expTitle.trim(),
-        amount: Number(expAmount),
-        expense_date: expDate,
-        payment_method: expMethod,
-        notes: expNotes,
-        recorded_by: user?.id,
-      })
-      setShowExpenseModal(false)
-      setExpTitle('')
-      setExpAmount(0)
-      setExpNotes('')
-      loadFinancialData()
-    } catch (err) {
-      console.error('Record expense failed:', err)
-    }
-  }
-
-  const handleAddCategory = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newCatName.trim() || !newCatBn.trim()) return
-
-    try {
-      await dataService.createExpenseCategory(newCatName.trim(), newCatBn.trim())
-      setShowCatModal(false)
-      setNewCatName('')
-      setNewCatBn('')
-      loadFinancialData()
-    } catch (err) {
-      console.error('Add category failed:', err)
-    }
-  }
-
   // Financial Calculations
   const totalReceived = payments.reduce((sum, p) => sum + Number(p.amount), 0)
   const totalDue = orders.reduce((sum, o) => sum + Number(o.due_amount), 0)
-  const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
 
   return (
     <div className="space-y-6">
@@ -195,20 +123,20 @@ export const AccountingPage: React.FC = () => {
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('summary')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
             activeTab === 'summary'
               ? 'bg-blue-600 text-white shadow-md'
               : 'text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
-          আয়-ব্যয় সামগ্রিক বিবরণ
+          সামগ্রিক বিবরণ
         </button>
         <button
           onClick={() => setActiveTab('income')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
             activeTab === 'income'
               ? 'bg-emerald-600 text-white shadow-md'
               : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -219,36 +147,26 @@ export const AccountingPage: React.FC = () => {
             {formatBengaliNumber(payments.length)}
           </span>
         </button>
-        <button
-          onClick={() => setActiveTab('expenses')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
-            activeTab === 'expenses'
-              ? 'bg-rose-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800'
-          }`}
-        >
-          <span>স্টুডিও ব্যয় ভাউচার</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-slate-950 text-[10px]">
-            {formatBengaliNumber(expenses.length)}
-          </span>
-        </button>
       </div>
 
       {/* TAB 1: SUMMARY */}
       {activeTab === 'summary' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Recent Income List */}
-          <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-emerald-400" />
-                <span>সর্বশেষ পেমেন্ট জমা</span>
-              </h3>
-              <span className="text-xs text-emerald-400 font-semibold">{formatCurrency(totalReceived)}</span>
-            </div>
+        <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white text-sm flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-emerald-400" />
+              <span>সর্বশেষ পেমেন্ট জমা</span>
+            </h3>
+            <span className="text-xs text-emerald-400 font-semibold">{formatCurrency(totalReceived)}</span>
+          </div>
 
-            <div className="divide-y divide-slate-800/60 max-h-80 overflow-y-auto pr-1">
-              {payments.slice(0, 5).map((p) => (
+          <div className="divide-y divide-slate-800/60 max-h-96 overflow-y-auto pr-1">
+            {payments.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-500">
+                এখনো কোনো পেমেন্ট জমা হয়নি।
+              </div>
+            ) : (
+              payments.slice(0, 8).map((p) => (
                 <div key={p.id} className="py-2.5 flex items-center justify-between text-xs">
                   <div>
                     <div className="font-semibold text-slate-200">{p.order_number || 'অর্ডার পেমেন্ট'}</div>
@@ -260,35 +178,8 @@ export const AccountingPage: React.FC = () => {
                     +{formatCurrency(p.amount)}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Recent Expenses List */}
-          <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-rose-400" />
-                <span>সর্বশেষ খরচ ভাউচার</span>
-              </h3>
-              <span className="text-xs text-rose-400 font-semibold">{formatCurrency(totalExpenses)}</span>
-            </div>
-
-            <div className="divide-y divide-slate-800/60 max-h-80 overflow-y-auto pr-1">
-              {expenses.slice(0, 5).map((e) => (
-                <div key={e.id} className="py-2.5 flex items-center justify-between text-xs">
-                  <div>
-                    <div className="font-semibold text-slate-200">{e.title}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {e.category?.name_bn} • {PAYMENT_METHOD_MAP_BN[e.payment_method]} • {formatBengaliDate(e.expense_date)}
-                    </div>
-                  </div>
-                  <div className="font-bold text-rose-400 text-sm">
-                    -{formatCurrency(e.amount)}
-                  </div>
-                </div>
-              ))}
-            </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -340,64 +231,6 @@ export const AccountingPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: EXPENSES LIST */}
-      {activeTab === 'expenses' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-white text-sm">স্টুডিও খরচের ভাউচার তালিকা</h3>
-            <button
-              onClick={() => setShowCatModal(true)}
-              className="text-xs text-blue-400 hover:text-blue-300 font-medium"
-            >
-              + নতুন ব্যয় ক্যাটাগরি তৈরি
-            </button>
-          </div>
-
-          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#0b1120]/80 text-slate-400 border-b border-slate-800">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">তারিখ</th>
-                    <th className="py-3 px-4 font-semibold">ব্যয়ের শিরোনাম</th>
-                    <th className="py-3 px-4 font-semibold">ক্যাটাগরি</th>
-                    <th className="py-3 px-4 font-semibold">মাধ্যম</th>
-                    <th className="py-3 px-4 font-semibold">মন্তব্য</th>
-                    <th className="py-3 px-4 font-semibold text-right">খরচের পরিমাণ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                  {expenses.map((e) => (
-                    <tr key={e.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 whitespace-nowrap text-slate-400">
-                        {formatBengaliDate(e.expense_date)}
-                      </td>
-                      <td className="py-3 px-4 font-bold text-white">
-                        {e.title}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                          {e.category?.name_bn || 'অন্যান্য'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-slate-400">
-                        {PAYMENT_METHOD_MAP_BN[e.payment_method]}
-                      </td>
-                      <td className="py-3 px-4 max-w-xs truncate text-slate-400">
-                        {e.notes || '—'}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap font-bold text-rose-400">
-                        {formatCurrency(e.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
         </div>
       )}
@@ -467,152 +300,6 @@ export const AccountingPage: React.FC = () => {
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold"
                 >
                   পেমেন্ট জমা করুন
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* RECORD EXPENSE MODAL */}
-      {showExpenseModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0f172a] border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <h3 className="font-bold text-white text-sm">নতুন স্টুডিও ব্যয় রেকর্ড</h3>
-              <button onClick={() => setShowExpenseModal(false)} className="text-slate-400 hover:text-white">✕</button>
-            </div>
-
-            <form onSubmit={handleCreateExpense} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">ব্যয়ের বিবরণ / শিরোনাম</label>
-                <input
-                  type="text"
-                  value={expTitle}
-                  onChange={(e) => setExpTitle(e.target.value)}
-                  placeholder="যেমন: স্টুডিও বিদ্যুৎ বিল বা যন্ত্রপাতি ক্রয়"
-                  required
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">ক্যাটাগরি</label>
-                <CustomSelect
-                  value={expCatId}
-                  onChange={setExpCatId}
-                  title="খরচের ক্যাটাগরি নির্বাচন করুন"
-                  options={expenseCategories.map((c) => ({
-                    value: c.id,
-                    label: c.name_bn,
-                  }))}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">টাকার পরিমাণ (৳)</label>
-                <input
-                  type="number"
-                  value={expAmount}
-                  onChange={(e) => setExpAmount(Number(e.target.value))}
-                  min="1"
-                  required
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-rose-400 font-bold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">তারিখ</label>
-                <input
-                  type="date"
-                  value={expDate}
-                  onChange={(e) => setExpDate(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">পেমেন্ট মাধ্যম</label>
-                <CustomSelect
-                  value={expMethod}
-                  onChange={(val) => setExpMethod(val as PaymentMethod)}
-                  title="পেমেন্ট মাধ্যম নির্বাচন করুন"
-                  searchable={false}
-                  options={Object.entries(PAYMENT_METHOD_MAP_BN).map(([k, v]) => ({
-                    value: k as PaymentMethod,
-                    label: v,
-                  }))}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowExpenseModal(false)}
-                  className="px-4 py-2 bg-slate-900 text-slate-300 rounded-xl text-xs"
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold"
-                >
-                  খরচ সংরক্ষণ করুন
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* CREATE CATEGORY MODAL */}
-      {showCatModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0f172a] border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <h3 className="font-bold text-white text-sm">নতুন ব্যয় ক্যাটাগরি তৈরি</h3>
-              <button onClick={() => setShowCatModal(false)} className="text-slate-400 hover:text-white">✕</button>
-            </div>
-
-            <form onSubmit={handleAddCategory} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">ইংরেজি নাম</label>
-                <input
-                  type="text"
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder="Generator Fuel"
-                  required
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">বাংলা নাম</label>
-                <input
-                  type="text"
-                  value={newCatBn}
-                  onChange={(e) => setNewCatBn(e.target.value)}
-                  placeholder="জেনারেটর জ্বালানি খরচ"
-                  required
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCatModal(false)}
-                  className="px-4 py-2 bg-slate-900 text-slate-300 rounded-xl text-xs"
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold"
-                >
-                  ক্যাটাগরি যোগ করুন
                 </button>
               </div>
             </form>
