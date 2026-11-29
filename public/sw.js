@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hitune-pwa-v4'
+const CACHE_NAME = 'hitune-pwa-v5'
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icons/icon-192x192.png',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   // Network-first strategy so newly deployed versions load immediately, with offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone()
