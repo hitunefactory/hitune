@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured, checkSupabaseHealth } from '../integrations/supabase/client'
 import { getLocalDateString } from '../lib/utils'
-import { dispatchPushNotifications } from '../lib/pushNotifications'
+import { dispatchPushNotifications, dismissOsNotificationsByIds } from '../lib/pushNotifications'
 import {
   Order,
   Profile,
@@ -912,6 +912,42 @@ class DataService {
       await this.addComment(orderId, 'system', `[স্ট্যাটাস পরিবর্তন]: ${status}. মন্তব্য: ${notes}`)
     }
 
+    // Automatically mark obsolete unread notifications as read once work starts or progresses
+    const ord = this.orders[idx]
+    if (status === 'DELIVERED' || status === 'CANCELLED') {
+      await this.markOrderNotificationsAsRead(ord.id, ord.order_number)
+    } else if (
+      [
+        'AUDIO_IN_PROGRESS',
+        'AUDIO_SUBMITTED',
+        'AUDIO_QC',
+        'VIDEO_PENDING',
+        'VIDEO_IN_PROGRESS',
+        'VIDEO_SUBMITTED',
+        'VIDEO_QC',
+        'READY_FOR_DELIVERY',
+      ].includes(status)
+    ) {
+      await this.markOrderNotificationsAsRead(ord.id, ord.order_number, '/audio')
+
+      if (
+        [
+          'VIDEO_IN_PROGRESS',
+          'VIDEO_SUBMITTED',
+          'VIDEO_QC',
+          'READY_FOR_DELIVERY',
+        ].includes(status)
+      ) {
+        await this.markOrderNotificationsAsRead(ord.id, ord.order_number, '/video')
+      }
+
+      if (['VIDEO_PENDING', 'VIDEO_IN_PROGRESS', 'READY_FOR_DELIVERY'].includes(status)) {
+        await this.markOrderNotificationsAsRead(ord.id, ord.order_number, '/quality-control')
+      }
+    } else if (status === 'AUDIO_REVISION' || status === 'VIDEO_REVISION') {
+      await this.markOrderNotificationsAsRead(ord.id, ord.order_number, '/quality-control')
+    }
+
     try {
       window.dispatchEvent(new CustomEvent('hitune:data-synced'))
     } catch {}
@@ -975,6 +1011,31 @@ class DataService {
       } catch (e) {
         console.warn('Could not update order in Supabase:', e)
       }
+    }
+
+    // If audio or video staff assignment changed, clear stale pending alerts for previous/other staff
+    const nextOrder = this.orders[idx]
+    if (
+      updates.assigned_audio_staff_id &&
+      updates.assigned_audio_staff_id !== existing.assigned_audio_staff_id
+    ) {
+      await this.markOrderNotificationsAsRead(
+        nextOrder.id,
+        nextOrder.order_number,
+        '/audio',
+        updates.assigned_audio_staff_id
+      )
+    }
+    if (
+      updates.assigned_video_staff_id &&
+      updates.assigned_video_staff_id !== existing.assigned_video_staff_id
+    ) {
+      await this.markOrderNotificationsAsRead(
+        nextOrder.id,
+        nextOrder.order_number,
+        '/video',
+        updates.assigned_video_staff_id
+      )
     }
 
     return this.orders[idx]
@@ -1973,22 +2034,31 @@ class DataService {
   private async markOrderNotificationsAsRead(
     orderId: string,
     orderNumber?: string,
-    linkPrefix?: string
+    linkPrefix?: string,
+    excludeUserId?: string
   ): Promise<void> {
     const todayStr = getLocalDateString(new Date())
     const readDayMap = loadLocal<Record<string, string>>(STORAGE_KEYS.NOTIF_READ_DAY, {})
+    const matchedAllIds: string[] = []
     const matchedUuids: string[] = []
     let changed = false
 
     this.notifications.forEach((n) => {
-      if (n.is_read) return
-      const matchesLink = Boolean(n.link && n.link.includes(orderId) && (!linkPrefix || n.link.startsWith(linkPrefix)))
-      const matchesOrderNum = Boolean(orderNumber && n.message?.includes(orderNumber) && (!linkPrefix || (n.link || '').startsWith(linkPrefix)))
+      if (excludeUserId && n.user_id === excludeUserId) return
+      const matchesLink = Boolean(
+        n.link && n.link.includes(orderId) && (!linkPrefix || n.link.startsWith(linkPrefix))
+      )
+      const matchesOrderNum = Boolean(
+        orderNumber && n.message?.includes(orderNumber) && (!linkPrefix || (n.link || '').startsWith(linkPrefix))
+      )
       if (matchesLink || matchesOrderNum) {
-        n.is_read = true
-        readDayMap[n.id] = todayStr
-        if (isUuid(n.id)) matchedUuids.push(n.id)
-        changed = true
+        matchedAllIds.push(n.id)
+        if (!n.is_read) {
+          n.is_read = true
+          readDayMap[n.id] = todayStr
+          if (isUuid(n.id)) matchedUuids.push(n.id)
+          changed = true
+        }
       }
     })
 
@@ -1998,24 +2068,143 @@ class DataService {
       this.emitNotificationsUpdated()
     }
 
+    if (matchedAllIds.length > 0) {
+      dismissOsNotificationsByIds(matchedAllIds).catch(() => {})
+    }
+
     if (await this.checkLiveSupport()) {
       try {
         if (matchedUuids.length > 0) {
           await supabase.from('notifications').update({ is_read: true }).in('id', matchedUuids)
         }
         if (isUuid(orderId)) {
-          const linkPattern = linkPrefix ? `${linkPrefix}?orderId=${orderId}` : `%${orderId}%`
-          const query = supabase.from('notifications').update({ is_read: true }).eq('is_read', false)
-          if (linkPrefix) {
-            await query.eq('link', linkPattern)
-          } else {
-            await query.ilike('link', linkPattern)
+          let linkQuery = supabase.from('notifications').update({ is_read: true }).eq('is_read', false)
+          if (excludeUserId && isUuid(excludeUserId)) {
+            linkQuery = linkQuery.neq('user_id', excludeUserId)
           }
+          if (linkPrefix) {
+            await linkQuery.ilike('link', `${linkPrefix}?orderId=${orderId}%`)
+          } else {
+            await linkQuery.ilike('link', `%${orderId}%`)
+          }
+        }
+        if (orderNumber) {
+          let msgQuery = supabase
+            .from('notifications')
+            .update({ is_read: true })
+            .eq('is_read', false)
+            .ilike('message', `%${orderNumber}%`)
+          if (excludeUserId && isUuid(excludeUserId)) {
+            msgQuery = msgQuery.neq('user_id', excludeUserId)
+          }
+          if (linkPrefix) {
+            msgQuery = msgQuery.ilike('link', `${linkPrefix}%`)
+          }
+          await msgQuery
         }
       } catch (err) {
         console.warn('Supabase markOrderNotificationsAsRead failed:', err)
       }
     }
+  }
+
+  private extractOrderRefFromNotification(n: NotificationItem): { orderId?: string; orderNumber?: string } {
+    let orderId: string | undefined
+    if (n.link) {
+      const qIdx = n.link.indexOf('?')
+      if (qIdx >= 0) {
+        const val = new URLSearchParams(n.link.slice(qIdx + 1)).get('orderId')
+        if (val) orderId = val
+      }
+    }
+    const numMatch = n.message?.match(/HT-\d{4}-\d+/)
+    return {
+      orderId,
+      orderNumber: numMatch ? numMatch[0] : undefined,
+    }
+  }
+
+  private isNotificationObsoleteForOrder(n: NotificationItem, ord: Order, viewerUserId?: string): boolean {
+    const st = ord.overall_status
+    if (st === 'DELIVERED' || st === 'CANCELLED') return true
+
+    const link = (n.link || '').toLowerCase()
+    const isRevisionNotif = n.title?.includes('রিভিশন') || n.type === 'ALERT'
+
+    if (link.startsWith('/audio')) {
+      if (isRevisionNotif) {
+        return st !== 'AUDIO_REVISION'
+      }
+      if (!['NEW', 'AUDIO_PENDING'].includes(st)) return true
+      if (viewerUserId && ord.assigned_audio_staff_id && ord.assigned_audio_staff_id !== viewerUserId) {
+        return true
+      }
+      return false
+    }
+
+    if (link.startsWith('/video')) {
+      if (isRevisionNotif) {
+        return st !== 'VIDEO_REVISION'
+      }
+      if (['VIDEO_IN_PROGRESS', 'VIDEO_SUBMITTED', 'VIDEO_QC', 'READY_FOR_DELIVERY'].includes(st)) {
+        return true
+      }
+      if (viewerUserId && ord.assigned_video_staff_id && ord.assigned_video_staff_id !== viewerUserId) {
+        return true
+      }
+      return false
+    }
+
+    if (link.startsWith('/quality-control')) {
+      return st !== 'AUDIO_QC' && st !== 'VIDEO_QC'
+    }
+
+    if (link.startsWith('/delivery')) {
+      return st !== 'READY_FOR_DELIVERY'
+    }
+
+    return false
+  }
+
+  private autoResolveObsoleteOrderNotifications(list: NotificationItem[], viewerUserId?: string): {
+    updated: NotificationItem[]
+    resolvedUuids: string[]
+    resolvedIds: string[]
+  } {
+    if (this.orders.length === 0) {
+      return { updated: list, resolvedUuids: [], resolvedIds: [] }
+    }
+
+    const todayStr = getLocalDateString(new Date())
+    const readDayMap = loadLocal<Record<string, string>>(STORAGE_KEYS.NOTIF_READ_DAY, {})
+    const resolvedUuids: string[] = []
+    const resolvedIds: string[] = []
+    let changed = false
+
+    const updated = list.map((n) => {
+      if (n.is_read) return n
+      const { orderId, orderNumber } = this.extractOrderRefFromNotification(n)
+      if (!orderId && !orderNumber) return n
+
+      const ord = this.orders.find(
+        (o) => (orderId && o.id === orderId) || (orderNumber && o.order_number === orderNumber)
+      )
+      if (!ord) return n
+
+      if (!this.isNotificationObsoleteForOrder(n, ord, viewerUserId)) return n
+
+      changed = true
+      readDayMap[n.id] = todayStr
+      resolvedIds.push(n.id)
+      if (isUuid(n.id)) resolvedUuids.push(n.id)
+      return { ...n, is_read: true }
+    })
+
+    if (changed) {
+      saveLocal(STORAGE_KEYS.NOTIF_READ_DAY, readDayMap)
+    }
+
+    return { updated, resolvedUuids, resolvedIds }
   }
 
   private cleanupExpiredNotifications(list: NotificationItem[]): {
@@ -2104,15 +2293,29 @@ class DataService {
 
     // Apply midnight cleanup for previous days' read notifications (keep unread ones!)
     const { cleaned, expiredUuids } = this.cleanupExpiredNotifications(merged)
-    this.notifications = cleaned
+    const {
+      updated: resolvedList,
+      resolvedUuids,
+      resolvedIds,
+    } = this.autoResolveObsoleteOrderNotifications(cleaned, userId)
+    this.notifications = resolvedList
     saveLocal(STORAGE_KEYS.NOTIFICATIONS, this.notifications)
 
-    if (expiredUuids.length > 0 && await this.checkLiveSupport()) {
-      Promise.resolve(supabase.from('notifications').delete().in('id', expiredUuids)).catch(() => {})
+    if (resolvedIds.length > 0) {
+      dismissOsNotificationsByIds(resolvedIds).catch(() => {})
+    }
+
+    if (await this.checkLiveSupport()) {
+      if (expiredUuids.length > 0) {
+        Promise.resolve(supabase.from('notifications').delete().in('id', expiredUuids)).catch(() => {})
+      }
+      if (resolvedUuids.length > 0) {
+        Promise.resolve(supabase.from('notifications').update({ is_read: true }).in('id', resolvedUuids)).catch(() => {})
+      }
     }
 
     // Role-specific filtering
-    return cleaned.filter((n) => {
+    return resolvedList.filter((n) => {
       // 1. User check (if item is tagged for a specific user, ensure match)
       if (userId && n.user_id && n.user_id !== 'all' && n.user_id !== userId) {
         return false

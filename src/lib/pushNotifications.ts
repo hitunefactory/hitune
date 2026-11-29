@@ -386,6 +386,33 @@ export async function dispatchPushNotifications(
 }
 
 /**
+ * Closes any active OS/system notification banners whose notification ID or tag matches.
+ * Keeps Windows Action Center and Android notification tray clean once tasks are claimed/read.
+ */
+export async function dismissOsNotificationsByIds(notificationIds: string[]): Promise<void> {
+  if (!notificationIds || notificationIds.length === 0) return
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+
+  try {
+    const reg = await navigator.serviceWorker.getRegistration()
+    if (!reg || typeof reg.getNotifications !== 'function') return
+
+    const activeNotifs = await reg.getNotifications()
+    if (!activeNotifs || activeNotifs.length === 0) return
+
+    const idSet = new Set(notificationIds.filter(Boolean))
+    const tagSet = new Set(Array.from(idSet).map((id) => `hitune-notif-${id}`))
+
+    for (const osNotif of activeNotifs) {
+      const dataId = (osNotif.data as any)?.notificationId
+      if (tagSet.has(osNotif.tag) || idSet.has(osNotif.tag) || (dataId && idSet.has(String(dataId)))) {
+        osNotif.close()
+      }
+    }
+  } catch {}
+}
+
+/**
  * Sends a test push notification immediately or after a short delay (for testing while app is closed).
  */
 export async function sendTestPushNotification(

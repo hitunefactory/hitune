@@ -30,6 +30,7 @@ import {
   unsubscribeDeviceFromPush,
   sendTestPushNotification,
   syncExistingPushSubscription,
+  dismissOsNotificationsByIds,
   type PushStatusInfo,
 } from '../../lib/pushNotifications'
 import { UserAvatar } from '../ui/UserAvatar'
@@ -98,6 +99,12 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
     const sessionKey = `${user.id}:${currentRole}`
     const list = await dataService.getNotifications(user.id, currentRole)
     setNotifications(list)
+
+    // Dismiss any OS tray banners whose notifications are now marked read (e.g. claimed on another device)
+    const readIds = list.filter((n) => n.is_read).map((n) => n.id)
+    if (readIds.length > 0) {
+      dismissOsNotificationsByIds(readIds).catch(() => {})
+    }
 
     if (baselineKeyRef.current !== sessionKey) {
       seenNotifKeysRef.current = new Set()
