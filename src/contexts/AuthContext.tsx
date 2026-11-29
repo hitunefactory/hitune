@@ -22,6 +22,10 @@ import {
   upsertRecentAccount,
   removeRecentAccount,
 } from '../lib/accountStorage'
+import {
+  syncExistingPushSubscription,
+  unlinkPushEndpointOnLogout,
+} from '../lib/pushNotifications'
 
 interface RegisterPayload {
   email: string
@@ -149,6 +153,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     activeUserRef.current = user
+    if (user?.id) {
+      syncExistingPushSubscription(user.id).catch(() => {})
+    }
   }, [user])
 
   useEffect(() => {
@@ -655,6 +662,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const removeAccount = async (
     accountId: string
   ): Promise<{ switchedTo?: Profile | null; error?: string }> => {
+    unlinkPushEndpointOnLogout(accountId).catch(() => {})
     const isRemovingActive = activeUserRef.current?.id === accountId
     const remaining = removeSavedAccount(accountId)
     setSavedAccounts(remaining)
@@ -721,6 +729,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   const logout = async () => {
+    const currentAccounts = loadSavedAccounts()
+    const targetIds = new Set(currentAccounts.map((a) => a.id))
+    if (activeUserRef.current?.id) targetIds.add(activeUserRef.current.id)
+    targetIds.forEach((id) => {
+      unlinkPushEndpointOnLogout(id).catch(() => {})
+    })
     if (isSupabaseConfigured) {
       await withSuppressedAuthEvents(async () => {
         try {

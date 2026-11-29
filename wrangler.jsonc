@@ -1,9 +1,22 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hitune",
+  "main": "worker/index.ts",
   "compatibility_date": "2024-11-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "PUSH_SUBSCRIPTIONS",
+      "id": "67d57da9ef5a4f6881810d9a76674ecc"
+    }
+  ],
+  "vars": {
+    "VAPID_PUBLIC_KEY": "BFdmif_eAoSzkZScYypeqI5apvjd4NNMojteXDkc-iP0nE-4sEghK-ZGxdHksdEc7_Kmm6lJQaOx8Umtf3H0sdg",
+    "VAPID_SUBJECT": "mailto:hitunefactory@gmail.com"
   }
 }

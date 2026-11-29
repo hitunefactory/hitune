@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured, checkSupabaseHealth } from '../integrations/supabase/client'
 import { getLocalDateString } from '../lib/utils'
+import { dispatchPushNotifications } from '../lib/pushNotifications'
 import {
   Order,
   Profile,
@@ -1151,7 +1152,7 @@ class DataService {
           user_id: qc.id,
           title: `${payload.department === 'AUDIO' ? 'অডিও' : 'ভিডিও'} কোয়ালিটি চেকের জন্য প্রস্তুত`,
           message: `${order.order_number}: সংস্করণ v${versionNumber} সাবমিট করা হয়েছে। পর্যালোচনা করুন।`,
-          link: `/quality-control`,
+          link: `/quality-control?orderId=${order.id}`,
           type: 'WARNING',
         })
       )
@@ -2292,32 +2293,48 @@ class DataService {
   }
 
   private async persistNotificationToCloud(notif: NotificationItem): Promise<void> {
-    if (!isSupabaseConfigured || !isUuid(notif.user_id)) return
-    try {
-      const { data, error } = await supabase
-        .from('notifications')
-        .insert({
-          user_id: notif.user_id,
+    if (isSupabaseConfigured && isUuid(notif.user_id)) {
+      try {
+        const { data, error } = await supabase
+          .from('notifications')
+          .insert({
+            user_id: notif.user_id,
+            title: notif.title,
+            message: notif.message,
+            link: notif.link || null,
+            type: notif.type || 'INFO',
+            is_read: false,
+          })
+          .select()
+          .maybeSingle()
+
+        if (error) {
+          console.warn('Supabase createNotification notice:', error.message)
+        } else if (data?.id) {
+          const target = this.notifications.find((n) => n.id === notif.id)
+          if (target) {
+            target.id = data.id
+            target.created_at = data.created_at || target.created_at
+            saveLocal(STORAGE_KEYS.NOTIFICATIONS, this.notifications)
+          }
+          notif = { ...notif, id: data.id }
+        }
+      } catch {}
+    }
+
+    // Trigger real-time background Web Push to all installed mobile/desktop devices of this user
+    if (notif.user_id) {
+      await dispatchPushNotifications([
+        {
+          userId: notif.user_id,
+          notificationId: notif.id,
           title: notif.title,
           message: notif.message,
-          link: notif.link || null,
+          link: notif.link || '/',
           type: notif.type || 'INFO',
-          is_read: false,
-        })
-        .select()
-        .maybeSingle()
-
-      if (error) {
-        console.warn('Supabase createNotification notice:', error.message)
-      } else if (data?.id) {
-        const target = this.notifications.find((n) => n.id === notif.id)
-        if (target) {
-          target.id = data.id
-          target.created_at = data.created_at || target.created_at
-          saveLocal(STORAGE_KEYS.NOTIFICATIONS, this.notifications)
-        }
-      }
-    } catch {}
+        },
+      ])
+    }
   }
 
   private buildLocalNotification(item: Omit<NotificationItem, 'id' | 'is_read' | 'created_at'>): {

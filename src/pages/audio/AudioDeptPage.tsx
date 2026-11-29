@@ -69,6 +69,22 @@ export const AudioDeptPage: React.FC = () => {
     return () => window.removeEventListener('hitune:data-synced', onSync)
   }, [])
 
+  useEffect(() => {
+    if (!targetOrderId) return
+    setStatusFilter('ALL')
+    setScopeFilter('ALL')
+  }, [targetOrderId])
+
+  useEffect(() => {
+    if (loading || !targetOrderId) return
+    const match = orders.find((o) => o.id === targetOrderId || o.order_number === targetOrderId)
+    if (match) {
+      window.setTimeout(() => {
+        document.getElementById(`order-${match.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 60)
+    }
+  }, [loading, targetOrderId, orders])
+
   const handleStartWork = async (orderId: string) => {
     setActionLoadingId(orderId)
     try {

@@ -4,6 +4,7 @@ import { CheckCircle2 } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { AddAccountModal } from '../auth/AddAccountModal'
+import { PushNotificationBanner } from '../pwa/PushNotificationBanner'
 import { useAuth } from '../../contexts/AuthContext'
 import { cn } from '../../lib/utils'
 import { dataService } from '../../services/dataService'
@@ -143,6 +144,7 @@ export const AppLayout: React.FC = () => {
         />
 
         <main className="flex-1 p-3 pb-8 sm:p-4 sm:pb-8 lg:p-6 max-w-7xl w-full mx-auto space-y-6 min-w-0">
+          <PushNotificationBanner />
           <React.Fragment key={user?.id || 'anon'}>
             <Outlet />
           </React.Fragment>

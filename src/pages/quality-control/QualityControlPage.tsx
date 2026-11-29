@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2,
   AlertCircle,
@@ -20,6 +20,8 @@ import { useBackOverlay } from '../../hooks/useBackOverlay'
 
 export const QualityControlPage: React.FC = () => {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const targetOrderId = searchParams.get('orderId')
   const [qcOrders, setQcOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -50,6 +52,16 @@ export const QualityControlPage: React.FC = () => {
   useEffect(() => {
     loadQCQueue()
   }, [])
+
+  useEffect(() => {
+    if (loading || !targetOrderId) return
+    const match = qcOrders.find((o) => o.id === targetOrderId || o.order_number === targetOrderId)
+    if (match) {
+      window.setTimeout(() => {
+        document.getElementById(`qc-order-${match.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 60)
+    }
+  }, [loading, targetOrderId, qcOrders])
 
   const handleApprove = async (order: Order) => {
     if (!user) return
@@ -126,11 +138,15 @@ export const QualityControlPage: React.FC = () => {
           qcOrders.map((ord) => {
             const isAudioQc = ord.overall_status === 'AUDIO_QC'
             const { primaryName, songTitle } = getOrderDisplayNames(ord)
+            const isTarget = targetOrderId === ord.id || targetOrderId === ord.order_number
 
             return (
               <div
                 key={ord.id}
-                className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-4"
+                id={`qc-order-${ord.id}`}
+                className={`p-6 rounded-3xl bg-slate-900/80 border shadow-xl space-y-4 transition-all ${
+                  isTarget ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-950/15' : 'border-slate-800'
+                }`}
               >
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
                   <div className="space-y-1">

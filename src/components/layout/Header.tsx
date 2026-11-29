@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Menu,
   Bell,
+  BellRing,
   Search,
   Plus,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   Check,
   Trash2,
   RotateCcw,
+  Send,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { dataService } from '../../services/dataService'
@@ -22,6 +24,14 @@ import {
   playNotificationChime,
   showNativeNotification,
 } from '../../lib/notificationSound'
+import {
+  getPushStatus,
+  subscribeUserToPush,
+  unsubscribeDeviceFromPush,
+  sendTestPushNotification,
+  syncExistingPushSubscription,
+  type PushStatusInfo,
+} from '../../lib/pushNotifications'
 import { UserAvatar } from '../ui/UserAvatar'
 import { InstallAppButton } from '../pwa/InstallAppButton'
 import { AccountSwitcherList } from '../auth/AccountSwitcherList'
@@ -33,8 +43,9 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount }) => {
-  const { user, currentRole, availableRoles, savedAccounts, switchRole, hasRole } = useAuth()
+  const { user, currentRole, availableRoles, savedAccounts, switchRole, switchAccount, hasRole } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [showMobileSearch, setShowMobileSearch] = useState(false)
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
@@ -42,9 +53,13 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
   const [showRoleMenu, setShowRoleMenu] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [pushStatus, setPushStatus] = useState<PushStatusInfo | null>(null)
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushFeedback, setPushFeedback] = useState<string | null>(null)
   const actionsMenuRef = useRef<HTMLDivElement>(null)
   const baselineKeyRef = useRef<string | null>(null)
   const seenNotifKeysRef = useRef<Set<string>>(new Set())
+  const pushHandledIdsRef = useRef<Set<string>>(new Set())
 
   useBackOverlay(showMobileSearch, () => setShowMobileSearch(false))
   useBackOverlay(showNotifMenu, () => setShowNotifMenu(false))
@@ -63,7 +78,22 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const loadNotifications = async () => {
+  const refreshPushStatus = useCallback(async () => {
+    if (!user?.id) {
+      setPushStatus(null)
+      return
+    }
+    const status = await getPushStatus(user.id)
+    setPushStatus(status)
+  }, [user?.id])
+
+  useEffect(() => {
+    refreshPushStatus()
+    window.addEventListener('hitune:push-status-changed', refreshPushStatus)
+    return () => window.removeEventListener('hitune:push-status-changed', refreshPushStatus)
+  }, [refreshPushStatus])
+
+  const loadNotifications = useCallback(async () => {
     if (!user) return
     const sessionKey = `${user.id}:${currentRole}`
     const list = await dataService.getNotifications(user.id, currentRole)
@@ -93,9 +123,68 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
 
     if (freshUnread.length > 0) {
       playNotificationChime({ vibrate: true })
-      showNativeNotification(freshUnread[0])
+      const firstFresh = freshUnread[0]
+      if (!pushHandledIdsRef.current.has(firstFresh.id)) {
+        showNativeNotification(firstFresh)
+      }
     }
-  }
+  }, [user, currentRole])
+
+  const resolveAccessibleLink = useCallback(
+    (link: string, roleCheckFn: (roles: UserRole[]) => boolean) => {
+      if (link.startsWith('/video') && !roleCheckFn(['SUPER_ADMIN', 'VIDEO_EDITOR'])) {
+        const orderId = new URLSearchParams(link.split('?')[1] || '').get('orderId')
+        if (orderId) return `/orders/${orderId}`
+      }
+      if (link.startsWith('/audio') && !roleCheckFn(['SUPER_ADMIN', 'AUDIO_DESIGNER'])) {
+        const orderId = new URLSearchParams(link.split('?')[1] || '').get('orderId')
+        if (orderId) return `/orders/${orderId}`
+      }
+      return link
+    },
+    []
+  )
+
+  const navigateToNotificationTarget = useCallback(
+    async (rawLink?: string | null, notifId?: string, targetUserId?: string) => {
+      if (notifId && !notifId.startsWith('test-')) {
+        await dataService.markNotificationAsRead(notifId)
+        loadNotifications()
+      }
+
+      let effectiveRoleCheck: (role: UserRole | UserRole[]) => boolean = hasRole
+      if (targetUserId && user?.id !== targetUserId && savedAccounts.some((a) => a.id === targetUserId)) {
+        const switched = await switchAccount(targetUserId)
+        if (switched.success && switched.profile) {
+          const p = switched.profile
+          const roleVal = switched.switchedRole || p.role
+          effectiveRoleCheck = (allowed: UserRole | UserRole[]) => {
+            if (p.role === 'SUPER_ADMIN') return true
+            const list = Array.isArray(allowed) ? allowed : [allowed]
+            return list.includes(roleVal) || Boolean(p.roles?.some((r) => list.includes(r)))
+          }
+        }
+      }
+
+      if (rawLink) {
+        setShowNotifMenu(false)
+        navigate(resolveAccessibleLink(rawLink, effectiveRoleCheck))
+      }
+    },
+    [hasRole, loadNotifications, navigate, resolveAccessibleLink, savedAccounts, switchAccount, user?.id]
+  )
+
+  // Handle cold-launch notification click (?notifId=...) cleanly and mark it read
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const notifId = params.get('notifId')
+    if (!notifId || !user) return
+
+    dataService.markNotificationAsRead(notifId).then(() => loadNotifications()).catch(() => {})
+    params.delete('notifId')
+    const cleanSearch = params.toString()
+    navigate(`${location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}`, { replace: true })
+  }, [location.pathname, location.search, user, loadNotifications, navigate])
 
   useEffect(() => {
     loadNotifications()
@@ -105,11 +194,20 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
     }
     const handleCustomNavigate = (e: Event) => {
       const targetUrl = (e as CustomEvent<{ url?: string }>).detail?.url
-      if (targetUrl) navigate(targetUrl)
+      if (targetUrl) navigateToNotificationTarget(targetUrl)
     }
     const handleSwMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'HITUNE_NAVIGATE' && event.data?.url) {
-        navigate(event.data.url)
+      const msg = event.data
+      if (!msg) return
+      if (msg.type === 'HITUNE_NAVIGATE' && msg.url) {
+        navigateToNotificationTarget(msg.url, msg.notificationId, msg.targetUserId)
+      } else if (msg.type === 'HITUNE_PUSH_RECEIVED') {
+        if (msg.notificationId) {
+          pushHandledIdsRef.current.add(msg.notificationId)
+        }
+        loadNotifications()
+      } else if (msg.type === 'HITUNE_PUSH_RESUBSCRIBED' && user?.id) {
+        syncExistingPushSubscription(user.id).then(() => refreshPushStatus()).catch(() => {})
       }
     }
 
@@ -129,35 +227,48 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
         navigator.serviceWorker.removeEventListener('message', handleSwMessage)
       }
     }
-  }, [user, currentRole])
+  }, [user, currentRole, loadNotifications, navigateToNotificationTarget, refreshPushStatus])
 
   const unreadCount = notifications.filter((n) => !n.is_read).length
   const readCount = notifications.filter((n) => n.is_read).length
 
   const handleMarkAsRead = async (id: string, link?: string | null) => {
-    await dataService.markNotificationAsRead(id)
-    loadNotifications()
-    if (link) {
-      setShowNotifMenu(false)
-      // Smart navigation: if target route is department-restricted and user lacks access, redirect to /orders/:id
-      if (link.startsWith('/video') && !hasRole(['SUPER_ADMIN', 'VIDEO_EDITOR'])) {
-        const urlParams = new URLSearchParams(link.split('?')[1] || '')
-        const orderId = urlParams.get('orderId')
-        if (orderId) {
-          navigate(`/orders/${orderId}`)
-          return
-        }
-      }
-      if (link.startsWith('/audio') && !hasRole(['SUPER_ADMIN', 'AUDIO_DESIGNER'])) {
-        const urlParams = new URLSearchParams(link.split('?')[1] || '')
-        const orderId = urlParams.get('orderId')
-        if (orderId) {
-          navigate(`/orders/${orderId}`)
-          return
-        }
-      }
-      navigate(link)
+    await navigateToNotificationTarget(link, id)
+  }
+
+  const handleEnablePush = async () => {
+    if (!user?.id || pushBusy) return
+    setPushBusy(true)
+    setPushFeedback(null)
+    const res = await subscribeUserToPush(user.id)
+    setPushBusy(false)
+    await refreshPushStatus()
+    if (res.ok) {
+      playNotificationChime({ force: true })
+      setPushFeedback('ব্যাকগ্রাউন্ড পুশ চালু হয়েছে!')
+    } else {
+      setPushFeedback(res.error || 'পুশ চালু করা যায়নি')
     }
+  }
+
+  const handleDisablePush = async () => {
+    if (!user?.id || pushBusy) return
+    setPushBusy(true)
+    setPushFeedback(null)
+    await unsubscribeDeviceFromPush(user.id)
+    setPushBusy(false)
+    await refreshPushStatus()
+    setPushFeedback('এই ডিভাইসে ব্যাকগ্রাউন্ড পুশ বন্ধ করা হয়েছে।')
+  }
+
+  const handleTestPush = async (delaySeconds = 0) => {
+    if (!user?.id || pushBusy) return
+    setPushBusy(true)
+    setPushFeedback(null)
+    const res = await sendTestPushNotification(user.id, delaySeconds)
+    setPushBusy(false)
+    await refreshPushStatus()
+    setPushFeedback(res.message)
   }
 
   const handleToggleReadStatus = async (e: React.MouseEvent, notif: NotificationItem) => {
@@ -367,6 +478,80 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
                   )}
                 </div>
               </div>
+
+              {/* Background Push Notification Control Bar */}
+              {pushStatus && (
+                <div className="px-3 py-2 border-b border-slate-800/80 bg-slate-950/75 space-y-1.5 shrink-0">
+                  {pushStatus.iosNeedsInstall ? (
+                    <div className="text-[11px] text-blue-300 leading-snug">
+                      আইফোনে অ্যাপ বন্ধ অবস্থায় নোটিফিকেশন পেতে Safari Share &gt; Add to Home Screen দিয়ে অ্যাপটি ইন্সটল করুন।
+                    </div>
+                  ) : !pushStatus.supported ? (
+                    <div className="text-[11px] text-slate-400">
+                      এই ব্রাউজারে ব্যাকগ্রাউন্ড পুশ সমর্থিত নয়।
+                    </div>
+                  ) : pushStatus.permission === 'denied' ? (
+                    <div className="text-[11px] text-amber-300 leading-snug">
+                      ব্রাউজারে নোটিফিকেশন ব্লক আছে — সাইট সেটিংস থেকে Notifications Allow করুন।
+                    </div>
+                  ) : pushStatus.subscribed ? (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                        <span>ব্যাকগ্রাউন্ড পুশ চালু ({formatBengaliNumber(Math.max(1, pushStatus.deviceCount))}টি ডিভাইস)</span>
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleTestPush(0)}
+                          disabled={pushBusy}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/30 text-blue-300 text-[10px] font-semibold transition cursor-pointer disabled:opacity-50"
+                          title="এখনই একটি টেস্ট ব্যানার পাঠান"
+                        >
+                          <Send className="h-2.5 w-2.5" />
+                          <span>টেস্ট</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTestPush(5)}
+                          disabled={pushBusy}
+                          className="px-2 py-0.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-indigo-300 text-[10px] font-semibold transition cursor-pointer disabled:opacity-50"
+                          title="৫ সেকেন্ড পর পুশ আসবে (অ্যাপ বন্ধ করে পরীক্ষা করুন)"
+                        >
+                          ৫ সে. টেস্ট
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDisablePush}
+                          disabled={pushBusy}
+                          className="px-1.5 py-0.5 rounded-lg text-[10px] text-slate-400 hover:text-rose-400 transition cursor-pointer disabled:opacity-50"
+                        >
+                          বন্ধ
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                        <BellRing className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                        <span>অ্যাপ বন্ধ থাকলেও নোটিফিকেশন পান</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleEnablePush}
+                        disabled={pushBusy}
+                        className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition cursor-pointer shrink-0 disabled:opacity-50"
+                      >
+                        {pushBusy ? 'চালু হচ্ছে...' : 'চালু করুন'}
+                      </button>
+                    </div>
+                  )}
+
+                  {pushFeedback && (
+                    <div className="text-[10px] text-emerald-300 leading-snug">{pushFeedback}</div>
+                  )}
+                </div>
+              )}
 
               <div className="min-h-0 flex-1 max-h-80 overflow-y-auto divide-y divide-slate-800/60">
                 {notifications.length === 0 ? (

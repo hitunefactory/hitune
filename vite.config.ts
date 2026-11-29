@@ -17,4 +17,12 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1500,
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://hitune.hitunefactory.workers.dev',
+        changeOrigin: true,
+      },
+    },
+  },
 })

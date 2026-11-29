@@ -161,7 +161,7 @@ export async function showNativeNotification(
     body: notif.message,
     icon: '/icons/icon-192x192.png',
     badge: '/icons/icon-192x192.png',
-    tag: notif.id,
+    tag: `hitune-notif-${notif.id}`,
     data: { url: notif.link || '/' },
     vibrate: [180, 70, 180],
   }
