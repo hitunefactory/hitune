@@ -89,6 +89,8 @@ class DataService {
   private realtimeChannel: any = null
   private deletedOrderKeys: Set<string> = new Set(loadLocal<string[]>(STORAGE_KEYS.DELETED_ORDERS, []))
   private syncingOrderIds: Set<string> = new Set()
+  private syncingPaymentIds: Set<string> = new Set()
+  private paymentsFetchPromise: Promise<Payment[]> | null = null
 
   private saveDeletedOrderKeys(): void {
     const bounded = Array.from(this.deletedOrderKeys).slice(-500)
@@ -253,7 +255,8 @@ class DataService {
     if (this.isOrderDeleted(order.id, order.order_number)) return null
     if (this.syncingOrderIds.has(order.id)) return null
 
-    this.syncingOrderIds.add(order.id)
+    const originalOrderId = order.id
+    this.syncingOrderIds.add(originalOrderId)
     try {
       // 1. Resolve safe category UUID
       await this.getCategories()
@@ -344,7 +347,7 @@ class DataService {
           } catch {}
         }
 
-        // Remap comments / submissions keys in local memory
+        // Remap comments / submissions / revisions / payments keys in local memory
         if (this.comments[oldId]) {
           this.comments[createdRow.id] = this.comments[oldId]
           delete this.comments[oldId]
@@ -361,6 +364,19 @@ class DataService {
           saveLocal(STORAGE_KEYS.REVISIONS, this.revisions)
         }
 
+        let paymentsRemapped = false
+        for (const p of this.payments) {
+          if (p.order_id === oldId || (order.order_number && p.order_number === order.order_number && !isUuid(p.order_id))) {
+            p.order_id = createdRow.id
+            p.order_number = createdRow.order_number || p.order_number
+            paymentsRemapped = true
+          }
+        }
+        if (paymentsRemapped) {
+          saveLocal(STORAGE_KEYS.PAYMENTS, this.payments)
+          await this.syncPendingLocalPaymentsForOrder(createdRow.id).catch(() => {})
+        }
+
         saveLocal(STORAGE_KEYS.ORDERS, this.orders)
         return order
       } else if (insertError) {
@@ -369,7 +385,7 @@ class DataService {
     } catch (err: any) {
       console.warn('syncLocalOrderToCloud exception:', err.message)
     } finally {
-      this.syncingOrderIds.delete(order.id)
+      this.syncingOrderIds.delete(originalOrderId)
     }
 
     return null
@@ -405,8 +421,9 @@ class DataService {
       // Ensure latest staff list is synced so workflow notifications always reach newly added team members
       await this.getStaff()
 
-      // Re-fetch all orders to ensure full sync and purge remotely deleted cloud rows
+      // Re-fetch all orders & reconcile payments to ensure full sync and purge stale entries
       await this.getOrders()
+      await this.getPayments()
       return { syncedOrdersCount: syncedCount, success: true }
     } catch (err) {
       console.warn('syncAllToCloud error:', err)
@@ -889,7 +906,8 @@ class DataService {
     const existing = this.orders[idx]
     const updatedTotal = updates.total_amount !== undefined ? Number(updates.total_amount) : existing.total_amount
     const updatedPaid = updates.paid_amount !== undefined ? Number(updates.paid_amount) : existing.paid_amount
-    const updatedDue = Math.max(0, updatedTotal - updatedPaid)
+    const updatedDue = Math.max(0, updatedTotal - Number(existing.discount_amount || 0) - updatedPaid)
+    const updatedPaymentStatus = updatedPaid <= 0 ? 'UNPAID' : updatedDue <= 0 ? 'PAID' : 'PARTIAL'
 
     this.orders[idx] = {
       ...existing,
@@ -897,6 +915,7 @@ class DataService {
       total_amount: updatedTotal,
       paid_amount: updatedPaid,
       due_amount: updatedDue,
+      payment_status: updatedPaymentStatus,
       updated_at: new Date().toISOString(),
     }
     saveLocal(STORAGE_KEYS.ORDERS, this.orders)
@@ -914,7 +933,10 @@ class DataService {
         if (updates.priority !== undefined) updatePayload.priority = updates.priority
         if (updates.total_amount !== undefined) updatePayload.total_amount = updatedTotal
         if (updates.paid_amount !== undefined) updatePayload.paid_amount = updatedPaid
-        if (updates.due_amount !== undefined) updatePayload.due_amount = updatedDue
+        if (updates.due_amount !== undefined || updates.total_amount !== undefined || updates.paid_amount !== undefined) {
+          updatePayload.due_amount = updatedDue
+          updatePayload.payment_status = updatedPaymentStatus
+        }
         if (updates.description !== undefined) updatePayload.description = updates.description
         if (updates.internal_instructions !== undefined) updatePayload.internal_instructions = updates.internal_instructions
         if (updates.assigned_audio_staff_id !== undefined) {
@@ -1458,27 +1480,157 @@ class DataService {
   // -------------------------------------------------------------
   // PAYMENTS & EXPENSES
   // -------------------------------------------------------------
+  private async syncPendingLocalPaymentsForOrder(orderId: string): Promise<void> {
+    if (!isUuid(orderId) || !(await this.checkLiveSupport())) return
+    const pending = this.payments.filter(
+      (p) =>
+        (p as any).local_unsynced === true &&
+        !isUuid(p.id) &&
+        p.order_id === orderId &&
+        !this.syncingPaymentIds.has(p.id)
+    )
+    if (pending.length === 0) return
+
+    for (const loc of pending) {
+      const tempId = loc.id
+      this.syncingPaymentIds.add(tempId)
+      try {
+        const { data: insertedRow, error } = await supabase
+          .from('payments')
+          .insert({
+            order_id: orderId,
+            amount: Number(loc.amount),
+            payment_method: loc.payment_method || 'CASH',
+            transaction_reference: loc.transaction_reference || null,
+            notes: loc.notes || null,
+            recorded_by: isUuid(loc.recorded_by) ? loc.recorded_by : null,
+          })
+          .select('*')
+          .single()
+
+        if (!error && insertedRow) {
+          loc.id = insertedRow.id
+          loc.payment_date = insertedRow.payment_date || loc.payment_date
+          loc.created_at = insertedRow.created_at || loc.created_at
+          delete (loc as any).local_unsynced
+        }
+      } catch (err) {
+        console.warn('Failed to sync offline payment:', err)
+      } finally {
+        this.syncingPaymentIds.delete(tempId)
+      }
+    }
+
+    // Deduplicate by ID before saving
+    const seen = new Set<string>()
+    this.payments = this.payments.filter((p) => {
+      if (seen.has(p.id)) return false
+      seen.add(p.id)
+      return true
+    })
+    saveLocal(STORAGE_KEYS.PAYMENTS, this.payments)
+  }
+
   async getPayments(): Promise<Payment[]> {
+    if (this.paymentsFetchPromise) {
+      return this.paymentsFetchPromise
+    }
+    this.paymentsFetchPromise = this._fetchAndReconcilePayments().finally(() => {
+      this.paymentsFetchPromise = null
+    })
+    return this.paymentsFetchPromise
+  }
+
+  private async _fetchAndReconcilePayments(): Promise<Payment[]> {
     if (await this.checkLiveSupport()) {
       try {
+        if (this.orders.length === 0) {
+          await this.getOrders()
+        }
+
         const { data, error } = await supabase.from('payments').select('*').order('created_at', { ascending: false })
         if (!error && Array.isArray(data)) {
+          const ordersById = new Map(this.orders.map((o) => [o.id, o]))
+          const ordersByNum = new Map(this.orders.filter((o) => o.order_number).map((o) => [o.order_number, o]))
+
           const livePayments: Payment[] = data
-            .filter((p: any) => !this.isOrderDeleted(p.order_id, p.order_number))
-            .map((p: any) => ({
-              ...p,
-              recorder: this.staff.find((s) => s.id === p.recorded_by) || null,
-            }))
+            .filter((p: any) => {
+              const ord = ordersById.get(p.order_id)
+              return !this.isOrderDeleted(p.order_id, ord?.order_number)
+            })
+            .map((p: any) => {
+              const ord = ordersById.get(p.order_id)
+              return {
+                ...p,
+                order_number: p.order_number || ord?.order_number,
+                recorder: this.staff.find((s) => s.id === p.recorded_by) || null,
+              }
+            })
+
           const liveIds = new Set(livePayments.map((p) => p.id))
-          const localOnly = this.payments.filter(
-            (loc) =>
-              !isUuid(loc.id) &&
-              !liveIds.has(loc.id) &&
-              !this.isOrderDeleted(loc.order_id, loc.order_number)
-          )
-          const merged = [...livePayments, ...localOnly]
+          // Track unmatched live payments 1-to-1 so pre-fix stale `pay-...` entries in localStorage
+          // are purged once their cloud counterpart exists, preventing double-counting.
+          const unmatchedLive = [...livePayments]
+          const localOnly: Payment[] = []
+          const ordersWithUnsynced = new Set<string>()
+
+          for (const loc of this.payments) {
+            if (isUuid(loc.id) || liveIds.has(loc.id) || this.isOrderDeleted(loc.order_id, loc.order_number)) {
+              continue
+            }
+
+            if (this.syncingPaymentIds.has(loc.id)) {
+              localOnly.push(loc)
+              continue
+            }
+
+            const matchedOrder =
+              ordersById.get(loc.order_id) ||
+              (loc.order_number ? ordersByNum.get(loc.order_number) : undefined)
+            const resolvedOrderId = matchedOrder?.id || loc.order_id
+            const isExplicitlyUnsynced = (loc as any).local_unsynced === true
+
+            if (!isExplicitlyUnsynced) {
+              const matchIdx = unmatchedLive.findIndex((live) => {
+                const sameOrder =
+                  live.order_id === resolvedOrderId ||
+                  (loc.order_number && live.order_number === loc.order_number)
+                if (!sameOrder) return false
+                if (Number(live.amount) !== Number(loc.amount)) return false
+                return !loc.payment_method || live.payment_method === loc.payment_method
+              })
+              if (matchIdx !== -1) {
+                unmatchedLive.splice(matchIdx, 1)
+                continue
+              }
+            }
+
+            if (isExplicitlyUnsynced && isUuid(resolvedOrderId)) {
+              loc.order_id = resolvedOrderId
+              loc.order_number = matchedOrder?.order_number || loc.order_number
+              ordersWithUnsynced.add(resolvedOrderId)
+            }
+            localOnly.push(loc)
+          }
+
+          const mergedRaw = [...livePayments, ...localOnly]
+          const seenIds = new Set<string>()
+          const merged = mergedRaw.filter((p) => {
+            if (seenIds.has(p.id)) return false
+            seenIds.add(p.id)
+            return true
+          })
+
           this.payments = merged
           saveLocal(STORAGE_KEYS.PAYMENTS, this.payments)
+
+          if (ordersWithUnsynced.size > 0) {
+            for (const oid of ordersWithUnsynced) {
+              await this.syncPendingLocalPaymentsForOrder(oid)
+            }
+            return this.payments.filter((p) => !this.isOrderDeleted(p.order_id, p.order_number))
+          }
+
           return merged
         }
       } catch (err) {
@@ -1497,46 +1649,40 @@ class DataService {
     notes?: string
     recorded_by?: string
   }): Promise<Payment> {
-    const newPayment: Payment = {
-      id: `pay-${Date.now()}`,
+    const tempId = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const nowIso = new Date().toISOString()
+    const newPayment: Payment & { local_unsynced?: boolean } = {
+      id: tempId,
       order_id: payload.order_id,
       order_number: payload.order_number,
       amount: Number(payload.amount),
-      payment_date: new Date().toISOString(),
+      payment_date: nowIso,
       payment_method: payload.payment_method,
       transaction_reference: payload.transaction_reference || null,
       notes: payload.notes || null,
       recorded_by: payload.recorded_by || null,
       recorder: this.staff.find((s) => s.id === payload.recorded_by),
-      created_at: new Date().toISOString(),
+      created_at: nowIso,
+      local_unsynced: true,
     }
 
+    this.syncingPaymentIds.add(tempId)
     this.payments.unshift(newPayment)
     saveLocal(STORAGE_KEYS.PAYMENTS, this.payments)
 
-    // Recalculate order financials
-    const orderIdx = this.orders.findIndex((o) => o.id === payload.order_id || o.order_number === payload.order_number)
-    if (orderIdx !== -1) {
-      const order = this.orders[orderIdx]
-      const orderTotal = Number(order.total_amount) || 0
-      const orderDiscount = Number(order.discount_amount) || 0
+    try {
+      const orderIdx = this.orders.findIndex(
+        (o) => o.id === payload.order_id || (payload.order_number && o.order_number === payload.order_number)
+      )
+      const order = orderIdx !== -1 ? this.orders[orderIdx] : undefined
+      const targetOrderId = order && isUuid(order.id) ? order.id : isUuid(payload.order_id) ? payload.order_id : null
 
-      const allOrderPayments = this.payments.filter((p) => p.order_id === order.id || p.order_number === order.order_number)
-      const totalPaid = allOrderPayments.reduce((sum, p) => sum + Number(p.amount), 0)
-      const due = Math.max(0, orderTotal - orderDiscount - totalPaid)
-
-      order.paid_amount = totalPaid
-      order.due_amount = due
-      order.payment_status = totalPaid <= 0 ? 'UNPAID' : due <= 0 ? 'PAID' : 'PARTIAL'
-      order.updated_at = new Date().toISOString()
-
-      saveLocal(STORAGE_KEYS.ORDERS, this.orders)
-
-      if (await this.checkLiveSupport()) {
+      let syncedToCloud = false
+      if (targetOrderId && (await this.checkLiveSupport())) {
         try {
-          const targetOrderId = isUuid(order.id) ? order.id : null
-          if (targetOrderId) {
-            await supabase.from('payments').insert({
+          const { data: insertedRow, error: insertError } = await supabase
+            .from('payments')
+            .insert({
               order_id: targetOrderId,
               amount: newPayment.amount,
               payment_method: newPayment.payment_method,
@@ -1544,22 +1690,89 @@ class DataService {
               notes: newPayment.notes,
               recorded_by: isUuid(newPayment.recorded_by) ? newPayment.recorded_by : null,
             })
+            .select('*')
+            .single()
 
-            await supabase
-              .from('orders')
-              .update({
-                paid_amount: totalPaid,
-                due_amount: due,
-                payment_status: order.payment_status,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', targetOrderId)
+          if (!insertError && insertedRow) {
+            syncedToCloud = true
+            newPayment.id = insertedRow.id
+            newPayment.order_id = insertedRow.order_id || targetOrderId
+            newPayment.order_number = order?.order_number || payload.order_number
+            newPayment.payment_date = insertedRow.payment_date || nowIso
+            newPayment.created_at = insertedRow.created_at || nowIso
+            delete newPayment.local_unsynced
+
+            // Deduplicate in case realtime already fetched the inserted UUID row
+            const seen = new Set<string>()
+            this.payments = this.payments.filter((p) => {
+              if (seen.has(p.id)) return false
+              seen.add(p.id)
+              return true
+            })
+            saveLocal(STORAGE_KEYS.PAYMENTS, this.payments)
+
+            if (order) {
+              const { data: dbOrderPayments } = await supabase
+                .from('payments')
+                .select('amount')
+                .eq('order_id', targetOrderId)
+
+              const totalPaid = Array.isArray(dbOrderPayments)
+                ? dbOrderPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0)
+                : Number(order.paid_amount || 0) + newPayment.amount
+              const orderTotal = Number(order.total_amount) || 0
+              const orderDiscount = Number(order.discount_amount) || 0
+              const due = Math.max(0, orderTotal - orderDiscount - totalPaid)
+
+              order.paid_amount = totalPaid
+              order.due_amount = due
+              order.payment_status = totalPaid <= 0 ? 'UNPAID' : due <= 0 ? 'PAID' : 'PARTIAL'
+              order.updated_at = new Date().toISOString()
+              saveLocal(STORAGE_KEYS.ORDERS, this.orders)
+
+              await supabase
+                .from('orders')
+                .update({
+                  paid_amount: totalPaid,
+                  due_amount: due,
+                  payment_status: order.payment_status,
+                  updated_at: order.updated_at,
+                })
+                .eq('id', targetOrderId)
+            }
           }
         } catch (err) {
           console.warn('Could not sync payment to Supabase:', err)
         }
       }
+
+      if (!syncedToCloud && order) {
+        const orderTotal = Number(order.total_amount) || 0
+        const orderDiscount = Number(order.discount_amount) || 0
+        const seenPayIds = new Set<string>()
+        const allOrderPayments = this.payments.filter((p) => {
+          if (seenPayIds.has(p.id)) return false
+          const belongsToOrder =
+            p.order_id === order.id || (order.order_number && p.order_number === order.order_number)
+          if (belongsToOrder) seenPayIds.add(p.id)
+          return belongsToOrder
+        })
+        const totalPaid = allOrderPayments.reduce((sum, p) => sum + Number(p.amount), 0)
+        const due = Math.max(0, orderTotal - orderDiscount - totalPaid)
+
+        order.paid_amount = totalPaid
+        order.due_amount = due
+        order.payment_status = totalPaid <= 0 ? 'UNPAID' : due <= 0 ? 'PAID' : 'PARTIAL'
+        order.updated_at = new Date().toISOString()
+        saveLocal(STORAGE_KEYS.ORDERS, this.orders)
+      }
+    } finally {
+      this.syncingPaymentIds.delete(tempId)
     }
+
+    try {
+      window.dispatchEvent(new CustomEvent('hitune:data-synced'))
+    } catch {}
 
     return newPayment
   }

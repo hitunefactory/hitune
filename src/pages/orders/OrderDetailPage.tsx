@@ -62,6 +62,7 @@ export const OrderDetailPage: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
   const [trxRef, setTrxRef] = useState('')
   const [paymentNotes, setPaymentNotes] = useState('')
+  const [submittingPayment, setSubmittingPayment] = useState(false)
 
   // Delivery Modal
   const [showDeliveryModal, setShowDeliveryModal] = useState(false)
@@ -155,8 +156,9 @@ export const OrderDetailPage: React.FC = () => {
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!order || !paymentAmount || paymentAmount <= 0) return
+    if (!order || !paymentAmount || paymentAmount <= 0 || submittingPayment) return
 
+    setSubmittingPayment(true)
     try {
       await dataService.recordPayment({
         order_id: order.id,
@@ -171,6 +173,8 @@ export const OrderDetailPage: React.FC = () => {
       loadOrder()
     } catch (err) {
       console.error('Payment record failed:', err)
+    } finally {
+      setSubmittingPayment(false)
     }
   }
 
@@ -904,9 +908,10 @@ export const OrderDetailPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold"
+                  disabled={submittingPayment}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
                 >
-                  সংরক্ষণ করুন
+                  {submittingPayment ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
                 </button>
               </div>
             </form>

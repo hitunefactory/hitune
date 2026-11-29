@@ -34,6 +34,7 @@ export const AccountingPage: React.FC = () => {
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [payAmount, setPayAmount] = useState<number>(0)
   const [payMethod, setPayMethod] = useState<PaymentMethod>('CASH')
+  const [submittingPayment, setSubmittingPayment] = useState(false)
 
   useBackOverlay(showPaymentModal, () => setShowPaymentModal(false))
 
@@ -46,7 +47,9 @@ export const AccountingPage: React.FC = () => {
       setPayments(payList)
       setOrders(ordList)
 
-      if (ordList.length > 0) setSelectedOrderId(ordList[0].id)
+      if (ordList.length > 0) {
+        setSelectedOrderId((prev) => prev || ordList[0].id)
+      }
     } catch (err) {
       console.error('Failed to load financials:', err)
     }
@@ -54,13 +57,19 @@ export const AccountingPage: React.FC = () => {
 
   useEffect(() => {
     loadFinancialData()
+    const handleSync = () => {
+      loadFinancialData()
+    }
+    window.addEventListener('hitune:data-synced', handleSync)
+    return () => window.removeEventListener('hitune:data-synced', handleSync)
   }, [])
 
   const handleCreatePayment = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedOrderId || payAmount <= 0) return
+    if (!selectedOrderId || payAmount <= 0 || submittingPayment) return
 
     const targetOrder = orders.find((o) => o.id === selectedOrderId)
+    setSubmittingPayment(true)
     try {
       await dataService.recordPayment({
         order_id: selectedOrderId,
@@ -71,9 +80,11 @@ export const AccountingPage: React.FC = () => {
       })
       setShowPaymentModal(false)
       setPayAmount(0)
-      loadFinancialData()
+      await loadFinancialData()
     } catch (err) {
       console.error('Record payment failed:', err)
+    } finally {
+      setSubmittingPayment(false)
     }
   }
 
@@ -297,9 +308,10 @@ export const AccountingPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold"
+                  disabled={submittingPayment}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
                 >
-                  পেমেন্ট জমা করুন
+                  {submittingPayment ? 'জমা হচ্ছে...' : 'পেমেন্ট জমা করুন'}
                 </button>
               </div>
             </form>
