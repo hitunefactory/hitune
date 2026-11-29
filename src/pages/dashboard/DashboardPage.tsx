@@ -432,7 +432,7 @@ export const DashboardPage: React.FC = () => {
         <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-blue-500/10 to-transparent pointer-events-none" />
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-            এইচ আই টিউন স্টুডিও ড্যাশবোর্ড
+            এইচ আই টিউন ফ্যাক্টরি ড্যাশবোর্ড
           </h1>
 
           {hasRole(['SUPER_ADMIN', 'ORDER_MANAGER']) && (

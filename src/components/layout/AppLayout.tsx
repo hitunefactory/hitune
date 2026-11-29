@@ -152,7 +152,7 @@ export const AppLayout: React.FC = () => {
         <footer className="hidden lg:block py-4 px-6 border-t border-slate-800/80 bg-[#0b1120]/60 text-center text-xs text-slate-500">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 max-w-7xl mx-auto">
             <span>
-              &copy; ২০২৬ <strong className="text-slate-400">HI TUNE STUDIO</strong> — জামালপুর, বাংলাদেশ। সর্বস্বত্ব সংরক্ষিত।
+              &copy; ২০২৬ <strong className="text-slate-400">HI Tune Factory</strong> — জামালপুর, বাংলাদেশ। সর্বস্বত্ব সংরক্ষিত।
             </span>
             <span className="text-[11px] text-blue-400/80">
               স্মার্ট অর্ডার ও প্রোডাকশন ম্যানেজমেন্ট প্ল্যাটফর্ম v1.0

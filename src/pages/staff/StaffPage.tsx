@@ -207,7 +207,7 @@ export const StaffPage: React.FC = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="shakil@hitunestudio.com"
+                  placeholder="shakil@hitunefactory.com"
                   required
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200"
                 />

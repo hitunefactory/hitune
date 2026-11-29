@@ -68,8 +68,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, ord
                   HT
                 </div>
                 <div>
-                  <h1 className="text-2xl font-black tracking-tight text-blue-950 uppercase">
-                    HI TUNE STUDIO
+                  <h1 className="text-2xl font-black tracking-tight text-blue-950">
+                    HI Tune Factory
                   </h1>
                   <p className="text-xs font-semibold text-blue-700">
                     স্মার্ট অডিও ও ভিডিও প্রোডাকশন হাউজ
@@ -194,12 +194,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, ord
               </div>
               <div className="space-y-12">
                 <div className="border-b border-slate-400 w-36 mx-auto" />
-                <p className="font-bold text-blue-950">HI TUNE STUDIO (কর্তৃপক্ষ)</p>
+                <p className="font-bold text-blue-950">HI Tune Factory (কর্তৃপক্ষ)</p>
               </div>
             </div>
 
             <p className="text-[10px] text-slate-400 text-center mt-6">
-              * এটি HI TUNE STUDIO কর্তৃক ইস্যুকৃত একটি ডিজিটাল ইনভয়েস ও ক্যাশ মেমো। অর্ডার ট্র্যাকিংয়ের জন্য রশিদ নং সংরক্ষণ করুন।
+              * এটি HI Tune Factory কর্তৃক ইস্যুকৃত একটি ডিজিটাল ইনভয়েস ও ক্যাশ মেমো। অর্ডার ট্র্যাকিংয়ের জন্য রশিদ নং সংরক্ষণ করুন।
             </p>
           </div>
         </div>

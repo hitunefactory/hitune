@@ -128,7 +128,7 @@ export const ReportsPage: React.FC = () => {
       <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-4 print:p-0 print:border-none print:bg-white print:text-black">
         <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white print:text-black">HI TUNE STUDIO</h2>
+            <h2 className="text-lg font-bold text-white print:text-black">HI Tune Factory</h2>
             <p className="text-xs text-slate-400 print:text-gray-600">জামালপুর, বাংলাদেশ | অফিশিয়াল কার্যবিবরণী</p>
           </div>
           <span className="text-xs text-slate-400">তারিখ: {formatBengaliDate(new Date())}</span>

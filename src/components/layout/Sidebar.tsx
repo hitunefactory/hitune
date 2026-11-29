@@ -149,11 +149,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             {!collapsed && (
               <div className="flex flex-col">
-                <span className="font-bold tracking-tight text-white text-base leading-tight flex items-center gap-1.5">
-                  HI TUNE STUDIO
+                <span className="font-bold tracking-tight text-white text-base leading-tight flex items-center gap-1.5 whitespace-nowrap">
+                  HI Tune Factory
                 </span>
                 <span className="text-[11px] text-blue-400/90 font-medium">
-                  স্মার্ট স্টুডিও ম্যানেজমেন্ট
+                  স্মার্ট প্রোডাকশন ম্যানেজমেন্ট
                 </span>
               </div>
             )}

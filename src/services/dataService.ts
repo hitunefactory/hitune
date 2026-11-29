@@ -2160,7 +2160,7 @@ class DataService {
   async createStaff(payload: Partial<Profile>): Promise<Profile> {
     const newStaff: Profile = {
       id: payload.id || `usr-${Date.now()}`,
-      email: payload.email || `staff${Date.now()}@hitunestudio.com`,
+      email: payload.email || `staff${Date.now()}@hitunefactory.com`,
       full_name: payload.full_name || 'নতুন কর্মী',
       bengali_name: payload.bengali_name || payload.full_name || 'নতুন কর্মী',
       phone: payload.phone || '',

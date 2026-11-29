@@ -127,7 +127,7 @@ export const LoginPage: React.FC = () => {
           <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-sky-400 text-white shadow-xl shadow-blue-500/30 ring-2 ring-blue-400/30 mb-1">
             <Music2 className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">HI TUNE STUDIO</h1>
+          <h1 className="text-2xl font-black text-white tracking-tight">HI Tune Factory</h1>
           <p className="text-sm font-semibold text-blue-400">
             স্মার্ট অর্ডার ও প্রোডাকশন ম্যানেজমেন্ট সিস্টেম
           </p>
@@ -277,7 +277,7 @@ export const LoginPage: React.FC = () => {
                     type="email"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="your-email@hitunestudio.com"
+                    placeholder="your-email@hitunefactory.com"
                     required
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
                   />
@@ -377,7 +377,7 @@ export const LoginPage: React.FC = () => {
                       type="email"
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="admin@hitunestudio.com"
+                      placeholder="admin@hitunefactory.com"
                       required
                       className="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
@@ -501,7 +501,7 @@ export const LoginPage: React.FC = () => {
 
         <div className="flex flex-col items-center gap-3 text-center text-xs text-slate-500">
           <InstallAppButton variant="login" />
-          <div>HI TUNE STUDIO &copy; ২০২৬ | জামালপুর, বাংলাদেশ</div>
+          <div>HI Tune Factory &copy; ২০২৬ | জামালপুর, বাংলাদেশ</div>
         </div>
       </div>
     </div>

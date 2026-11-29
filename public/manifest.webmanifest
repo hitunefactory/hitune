@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "HI TUNE STUDIO",
-  "short_name": "HI TUNE",
-  "description": "HI TUNE STUDIO — স্মার্ট অর্ডার ও প্রোডাকশন ম্যানেজমেন্ট",
+  "name": "HI Tune Factory",
+  "short_name": "HI Tune",
+  "description": "HI Tune Factory — স্মার্ট অর্ডার ও প্রোডাকশন ম্যানেজমেন্ট",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

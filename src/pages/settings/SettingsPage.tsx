@@ -352,16 +352,16 @@ export const SettingsPage: React.FC = () => {
       <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-4">
         <h2 className="text-sm font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-2">
           <Building className="h-4 w-4 text-blue-400" />
-          <span>স্টুডিও পরিচিতি</span>
+          <span>প্রতিষ্ঠানের পরিচিতি</span>
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div className="space-y-1">
-            <span className="text-slate-400 block">স্টুডিও নাম:</span>
+            <span className="text-slate-400 block">অ্যাপ / প্রতিষ্ঠানের নাম:</span>
             <input
               type="text"
               readOnly
-              value="HI TUNE STUDIO"
+              value="HI Tune Factory"
               className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-bold"
             />
           </div>
