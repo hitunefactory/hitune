@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { User } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
@@ -15,6 +15,12 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   className,
   size = 'md',
 }) => {
+  const [imgError, setImgError] = useState(false)
+
+  useEffect(() => {
+    setImgError(false)
+  }, [src])
+
   const sizeClasses = {
     sm: 'h-7 w-7 text-xs',
     md: 'h-8 w-8 text-sm',
@@ -32,19 +38,28 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const initial = getInitial(name)
 
   // If valid image src is present and NOT the legacy unsplash default
-  const hasValidImage = src && !src.includes('photo-1534528741775-53994a69daeb') && !src.includes('unsplash.com/photo-')
+  const hasValidImage =
+    Boolean(src) &&
+    !imgError &&
+    !src!.includes('photo-1534528741775-53994a69daeb') &&
+    !src!.includes('unsplash.com/photo-')
 
   if (hasValidImage) {
     return (
-      <img
-        src={src}
-        alt={name || 'User'}
+      <div
         className={cn(
-          'rounded-full object-cover ring-2 ring-blue-500/40 shrink-0',
+          'rounded-full aspect-square overflow-hidden ring-2 ring-blue-500/40 shrink-0 bg-slate-900',
           sizeClasses[size],
           className
         )}
-      />
+      >
+        <img
+          src={src!}
+          alt={name || 'User'}
+          onError={() => setImgError(true)}
+          className="h-full w-full object-cover block"
+        />
+      </div>
     )
   }
 
@@ -52,7 +67,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   return (
     <div
       className={cn(
-        'rounded-full bg-gradient-to-tr from-blue-700 via-blue-600 to-sky-500 text-white font-bold flex items-center justify-center shrink-0 ring-2 ring-blue-500/40 select-none shadow-md',
+        'rounded-full aspect-square bg-gradient-to-tr from-blue-700 via-blue-600 to-sky-500 text-white font-bold flex items-center justify-center shrink-0 ring-2 ring-blue-500/40 select-none shadow-md',
         sizeClasses[size],
         className
       )}

@@ -651,7 +651,7 @@ export const Header: React.FC<HeaderProps> = ({ setMobileOpen, onOpenAddAccount 
               setShowNotifMenu(false)
               setShowRoleMenu(false)
             }}
-            className="flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
+            className="flex items-center gap-2 p-1.5 pl-2 pr-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
             title="অ্যাকাউন্ট সুইচ করুন"
           >
             <div className="relative flex items-center">

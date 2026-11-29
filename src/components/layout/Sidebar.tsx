@@ -346,16 +346,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className="w-full flex items-center justify-between gap-2 p-1.5 -mx-1 rounded-xl hover:bg-slate-800/70 transition text-left cursor-pointer"
+              className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-slate-800/70 transition text-left cursor-pointer"
               title="প্রোফাইল ও লগআউট অপশন"
             >
-              <div className="flex items-center gap-2.5 overflow-hidden">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <UserAvatar
                   src={user?.avatar_url}
                   name={user?.bengali_name || user?.full_name}
                   size="md"
                 />
-                <div className="flex flex-col truncate">
+                <div className="flex flex-col min-w-0 flex-1">
                   <span className="text-xs font-semibold text-white truncate">
                     {user?.bengali_name || user?.full_name}
                   </span>
@@ -376,7 +376,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 setCollapsed(false)
                 setShowProfileMenu(true)
               }}
-              className="w-full flex justify-center cursor-pointer"
+              className="w-full flex justify-center p-1 cursor-pointer"
               title="প্রোফাইল ও লগআউট অপশন"
             >
               <UserAvatar
